@@ -276,7 +276,111 @@ function crossdock(o){const k=cdClamp(o.k,CD.KMIN,CD.KMAX,CD.K0),m=cdClamp(o.m,C
   rutas:b.sep.map((r,i)=>({q:r.q,o:r.o,km:r.km,i})),junta:k===1?{q:b.sep[0].q,o:b.sep[0].o,km:kmC}:{q:b.junta.q,o:b.junta.o,km:kmC},org:b.org,
   menos,ahorro:menos*usd,pol:g,apuesta:gv,cerca,score,valid:!!g,
   E:{k:3,form3:1-1/Math.sqrt(3),A:CD.A0,D:CD.D0,usd:CD.USD0,ahorro:(CD.A0-CD.D0)*CD.USD0,empresas:5,km2:3.7}}}
-return{crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
+/* ---------- POLÍGONOS DE REPARTO · ¿mapa fijo o cadena? (reel 22). Guion v5 (236_GUION_v5_2026-12-02.md) y ficha 231.
+   Todas las cifras viven en src/datos_r022.json (el build las inyecta aquí; en Node se leen del archivo): Santiago 1.147 km²
+   (Demographia 2025), 30–40 polígonos (dato de terreno), ancho equivalente 2·√(A/π) ≈ 6,5 km; capitales 562/891/1.365/2.530/3.437 km²
+   → 17/27/42/77/105 polígonos del mismo tamaño (estimación propia); ejemplo 300 · 340 · 260 (ilustrativo).
+   REFERENCIA PUBLICADA (nunca se mezcla con la simulación): Lyu et al. 2019, Management Science 65(11), tabla 2, Singapur, 28 distritos,
+   objetivo 98 %: zona fija 3.726, cadena 2.919, sin fronteras 2.739 → +36 % y +7 %. Principio de la cadena: Jordan y Graves 1995.
+   SIMULACIÓN DEL LABORATORIO: el motor de demanda de insumos/poligonos/sim_poligonos.py (paradas de cada polígono y día =
+   Poisson(media · semana · max(0, Normal(1, cv)))) con un generador portátil (mulberry32 = rngFrom) para que la réplica en Python
+   (tests/sim_poligonos_lab.py) dé lo mismo con la misma semilla. Capacidad para cubrir el 98 % de los días, por polígono:
+   · zona fija: cada polígono solo con sus furgones → el día necesita max(paradas);
+   · cadena (Jordan y Graves): los polígonos en una vuelta de vecino en vecino; cada uno puede pasar su borde al siguiente → el día
+     necesita el menor c con Σ(paradas − c) ≤ c en todo tramo de la vuelta (condición de Hall de la cadena larga) y total ≤ K·c;
+   · sin fronteras: todo se reparte entre todos → total ÷ K.
+   Mapa: silueta de la ciudad (OpenStreetMap, vía la fábrica) escalada a sus km² de Demographia; polígonos ILUSTRATIVOS
+   (Voronoi + Lloyd), colores sin dos vecinos iguales; sin silueta todavía → círculo con el área (pendiente). ---------- */
+let PGD="@@DATOS_R022@@",PGEO="@@GEO_R022@@";
+if(typeof PGD==="string"&&typeof require==="function"){PGD=require("./datos_r022.json");PGEO=require("./geo_r022.json")}
+const PGS0=PGD.sim;
+const PG={MODOS:["fija","cadena","libre"],CIU:PGD.ciudades.map(c=>c.id),KMIN:PGS0.K_min,KMAX:PGS0.K_max,CVMIN:PGS0.cv_min,CVMAX:PGS0.cv_max,CV0:PGS0.cv_pct,
+ CAPMIN:PGS0.cap_min,CAPMAX:PGS0.cap_max,CAP0:PGD.ejemplo.capacidad,MEDIA:PGS0.media,DIAS:PGS0.dias,SEM:PGS0.semana,QP:PGS0.cobertura_pct,SEED:PGS0.semilla,BHK:PGD.bhh_k};
+const pgCiu=id=>PGD.ciudades.find(c=>c.id===id)||PGD.ciudades[0];
+const pgInt=(v,a,b,d)=>{if(v===null||v===undefined||v==="")return d;v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d};
+/* normal (Box–Muller, dos uniformes por llamada) y Poisson (Knuth bajo 30; PTRS de Hörmann 1993 desde 30) con la misma serie que Python */
+function pgNormal(r){const u1=1-r(),u2=r();return Math.sqrt(-2*Math.log(u1))*Math.cos(2*Math.PI*u2)}
+function pgLgam(x){let s=0;while(x<7){s-=Math.log(x);x+=1}const z=1/(x*x);return s+(x-0.5)*Math.log(x)-x+0.9189385332046728+(1/x)*(1/12-z*(1/360-z*(1/1260-z/1680)))}
+function pgPois(lam,r){if(!(lam>0))return 0;
+ if(lam<30){const L=Math.exp(-lam);let k=0,p=1;for(;;){p*=r();if(p<=L)return k;k++}}
+ const sl=Math.sqrt(lam),ll=Math.log(lam),b=0.931+2.53*sl,a=-0.059+0.02483*b,ia=1.1239+1.1328/(b-3.4),vr=0.9277-3.6224/(b-2);
+ for(;;){const U=r()-0.5,V=r(),us=0.5-Math.abs(U);if(!(us>0))continue;const k=Math.floor((2*a/us+b)*U+lam+0.43);
+  if(us>=0.07&&V<=vr)return k;if(k<0||(us<0.013&&V>us))continue;
+  if(Math.log(V)+Math.log(ia)-Math.log(a/(us*us)+b)<=-lam+k*ll-pgLgam(k+1))return k}}
+/* el día alcanza con capacidad c en la cadena: ningún tramo de la vuelta con Σ(x − c) > c, y el total cabe */
+function pgCadenaOk(x,K,c){let tot=0,mx=-Infinity,mn=Infinity,cM=0,cm=0;
+ for(let i=0;i<K;i++){const y=x[i]-c;tot+=y;cM=Math.max(y,cM+y);mx=Math.max(mx,cM);cm=Math.min(y,cm+y);mn=Math.min(mn,cm)}
+ if(tot>0)return false;return Math.max(mx,tot-mn)<=c}
+function pgCadenaReq(x,K){let tot=0,mx=0;for(let i=0;i<K;i++){tot+=x[i];if(x[i]>mx)mx=x[i]}
+ let lo=Math.max(Math.ceil(tot/K),Math.ceil(mx/2)),hi=mx;if(lo>=hi)return Math.max(lo,0);
+ while(lo<hi){const m=(lo+hi)>>1;if(pgCadenaOk(x,K,m))hi=m;else lo=m+1}return lo}
+const PGSC={};
+function pgSim(K,cvp){const key=K+"|"+cvp;if(PGSC[key])return PGSC[key];const D=PG.DIAS,cv=cvp/100,r=rngFrom(PG.SEED),n=new Int32Array(D*K);
+ for(let d=0;d<D;d++){const f=PG.SEM[d%PG.SEM.length];for(let z=0;z<K;z++){const lam=PG.MEDIA*f*Math.max(0,1+cv*pgNormal(r));n[d*K+z]=pgPois(lam,r)}}
+ const req={fija:new Int32Array(D),cadena:new Int32Array(D),libre:new Int32Array(D)},tot=new Int32Array(D);
+ for(let d=0;d<D;d++){const x=n.subarray(d*K,d*K+K);let t=0,mx=0;for(let z=0;z<K;z++){t+=x[z];if(x[z]>mx)mx=x[z]}tot[d]=t;req.fija[d]=mx;req.libre[d]=Math.ceil(t/K);req.cadena[d]=pgCadenaReq(x,K)}
+ const idx=Math.ceil(PG.QP*D/100)-1,cs={};PG.MODOS.forEach(m=>{cs[m]=Array.from(req[m]).sort((a,b)=>a-b)[idx]});
+ /* el día que dibuja la escena: el más exigente que la cadena todavía cubre con su capacidad del 98 % */
+ const ord=Array.from({length:D},(_,d)=>d).sort((a,b)=>req.cadena[a]-req.cadena[b]||a-b),dia=ord[idx];
+ return PGSC[key]={K,cvp,n,req,tot,cs,dia,idx}}
+const pgCob=(arr,c)=>{let k=0;for(let i=0;i<arr.length;i++)if(arr[i]<=c)k++;return k/arr.length};
+/* la cascada del día por la cadena: cada polígono pasa al siguiente solo las paradas de su borde que no le caben (t_i ≤ sus paradas) */
+function pgCascada(x,c){const K=x.length,t=new Array(K).fill(0);let cambio=true,v=0;
+ while(cambio&&v<K+3){cambio=false;v++;for(let i=0;i<K;i++){const inc=t[(i-1+K)%K],nt=Math.min(x[i],Math.max(0,x[i]+inc-c));if(nt!==t[i]){t[i]=nt;cambio=true}}}
+ const carga=x.map((xi,i)=>xi-t[i]+t[(i-1+K)%K]),falta=carga.map(q=>Math.max(0,q-c));return{t,carga,falta,sinAtender:falta.reduce((s,q)=>s+q,0),movidas:t.reduce((s,q)=>s+q,0)}}
+/* ---- el mapa: silueta escalada a los km² de Demographia, Voronoi recortado + Lloyd, vecinos, colores y la vuelta de la cadena ---- */
+const pgArea=P=>{let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];s+=a[0]*b[1]-b[0]*a[1]}return s/2};
+function pgCen(P){let A=0,cx=0,cy=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],k=a[0]*b[1]-b[0]*a[1];A+=k;cx+=(a[0]+b[0])*k;cy+=(a[1]+b[1])*k}return Math.abs(A)<1e-12?null:[cx/(3*A),cy/(3*A)]}
+function pgDentro(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function pgSil(id){const ci=pgCiu(id),g=PGEO&&PGEO.ciudades&&PGEO.ciudades[ci.id];
+ if(g&&g.silueta&&g.silueta.length>2){const s=Math.sqrt(ci.km2/Math.abs(pgArea(g.silueta)));return{pts:g.silueta.map(q=>[q[0]*s,q[1]*s]),real:true,esc:s}}
+ const R=Math.sqrt(ci.km2/Math.PI),pts=[];for(let i=0;i<72;i++){const a=2*Math.PI*i/72;pts.push([R*Math.cos(a),R*Math.sin(a)])}return{pts,real:false,esc:1}}
+function pgClip(P,a,b,c,tag){const o=[],n=P.length;for(let i=0;i<n;i++){const p=P[i],q=P[(i+1)%n],fp=a*p[0]+b*p[1]-c,fq=a*q[0]+b*q[1]-c;
+  if(fp<=0){o.push(p);if(fq>0){const s=fp/(fp-fq);o.push([p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,tag])}}
+  else if(fq<=0){const s=fp/(fp-fq);o.push([p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,p[2]])}}return o}
+function pgCeldas(sil,S){const K=S.length,base=sil.map(q=>[q[0],q[1],-1]);return S.map((si,i)=>{let P=base;
+  const o=[];for(let j=0;j<K;j++)if(j!==i)o.push([Math.hypot(S[j][0]-si[0],S[j][1]-si[1]),j]);o.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  for(const[dj,j]of o){let R=0;for(const v of P){const d=Math.hypot(v[0]-si[0],v[1]-si[1]);if(d>R)R=d}if(dj/2>R)break;
+   const sj=S[j];P=pgClip(P,sj[0]-si[0],sj[1]-si[1],(sj[0]*sj[0]+sj[1]*sj[1]-si[0]*si[0]-si[1]*si[1])/2,j);if(!P.length)break}return P})}
+const PGM={};
+function pgMapa(id,K0){const ci=pgCiu(id),K=pgInt(K0,PG.KMIN,PG.KMAX,ci.K),key=ci.id+"|"+K;if(PGM[key])return PGM[key];
+ const sil=pgSil(ci.id),P=sil.pts;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+ const r=rngFrom(2200+K*17+PG.CIU.indexOf(ci.id)*1009);let S=[];let guard=0;
+ while(S.length<K&&guard<200000){guard++;const x=x0+(x1-x0)*r(),y=y0+(y1-y0)*r();if(pgDentro(P,x,y))S.push([x,y])}
+ let C=null;for(let it=0;it<30;it++){C=pgCeldas(P,S);S=C.map((c,i)=>{const g=c.length>2?pgCen(c):null;return g&&pgDentro(P,g[0],g[1])?g:S[i]})}C=pgCeldas(P,S);
+ const celdas=C.map(c=>c.map(q=>[q[0],q[1]])),areas=C.map(c=>Math.abs(pgArea(c))),cen=C.map((c,i)=>pgCen(c)||S[i]);
+ /* vecinos: comparten un borde de más de 50 m */
+ const vec=C.map(()=>new Set());C.forEach((c,i)=>{for(let k=0;k<c.length;k++){const j=c[k][2];if(j<0)continue;const q=c[(k+1)%c.length];if(Math.hypot(q[0]-c[k][0],q[1]-c[k][1])>0.05){vec[i].add(j);vec[j].add(i)}}});
+ const V=vec.map(s=>[...s].sort((a,b)=>a-b));
+ /* colores (DSatur): sin dos vecinos del mismo color, con los 6 de la paleta de R022 */
+ const col=new Array(K).fill(-1);for(let n=0;n<K;n++){let b=-1,bs=-1,bd=-1;for(let i=0;i<K;i++){if(col[i]>=0)continue;const s=new Set(V[i].map(j=>col[j]).filter(c=>c>=0)).size;if(s>bs||(s===bs&&V[i].length>bd)){b=i;bs=s;bd=V[i].length}}
+  const us=new Set(V[b].map(j=>col[j]));let c=0;while(us.has(c))c++;col[b]=c}
+ /* la cadena: una vuelta corta por los centros que prefiere pasar de vecino en vecino (vecino más cercano + 2-opt con castigo ×4 si no son vecinos) */
+ const ad=(a,b)=>vec[a].has(b),cost=(a,b)=>Math.hypot(cen[a][0]-cen[b][0],cen[a][1]-cen[b][1])*(ad(a,b)?1:4);
+ let st=0;for(let i=1;i<K;i++)if(cen[i][0]<cen[st][0])st=i;const o=[st],used=new Array(K).fill(false);used[st]=true;
+ for(let k=1;k<K;k++){const c=o[o.length-1];let b=-1,bd=Infinity;for(let j=0;j<K;j++)if(!used[j]){const d=cost(c,j);if(d<bd){bd=d;b=j}}o.push(b);used[b]=true}
+ let mej=true,pasos=0;while(mej&&pasos<4000){mej=false;for(let i=0;i<K-1;i++)for(let k=i+2;k<K;k++){const a=o[i],b=o[i+1],c=o[k],d=o[(k+1)%K];if(a===d)continue;
+  if(cost(a,b)+cost(c,d)>cost(a,c)+cost(b,d)+1e-9){let x=i+1,y=k;while(x<y){const t=o[x];o[x]=o[y];o[y]=t;x++;y--}mej=true;pasos++}}}
+ const lazos=o.map((a,i)=>ad(a,o[(i+1)%K])),pos=new Array(K);o.forEach((c,i)=>pos[c]=i);
+ return PGM[key]={id:ci.id,K,sil:P,real:sil.real,esc:sil.esc,celdas,areas,cen,vec:V,col,ncol:Math.max(...col)+1,cadena:o,pos,lazos,vecinosEnCadena:lazos.filter(Boolean).length,
+  bbox:[x0,y0,x1,y1],choques:V.reduce((s,v,i)=>s+v.filter(j=>col[j]===col[i]).length,0)/2}}
+const pgPct=(a,b)=>a/b-1;
+function poligonos(o){const ci=pgCiu(o.city),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.MODOS.includes(o.pol)?o.pol:"fija",
+  cap=pgInt(o.cap,PG.CAPMIN,PG.CAPMAX,PG.CAP0),sim=pgSim(K,cv),cs=sim.cs;
+ const extra={fija:pgPct(cs.fija,cs.libre),cadena:pgPct(cs.cadena,cs.libre),libre:0},fijaVsCadena=pgPct(cs.fija,cs.cadena);
+ const apol=ci.km2/K,ancho=2*Math.sqrt(apol/Math.PI),porParada=PG.BHK*Math.sqrt(apol/PG.MEDIA);
+ /* el día dibujado, con TU capacidad por polígono (en orden de la cadena) */
+ const d=sim.dia,x=Array.from(sim.n.subarray(d*K,d*K+K)),tot=sim.tot[d],cas=pgCascada(x,cap),sobre=x.map(q=>Math.max(0,q-cap));
+ const dia={d,x,tot,fija:{rojos:sobre.filter(q=>q>0).length,sinAtender:sobre.reduce((s,q)=>s+q,0),sobre},cadena:cas,libre:{sinAtender:Math.max(0,tot-K*cap)},maxX:Math.max(...x),minX:Math.min(...x)};
+ const cob={};PG.MODOS.forEach(m=>cob[m]=pgCob(sim.req[m],cap));
+ const ref=cs.cadena,ok=cob.cadena>=PG.QP/100-1e-12,sc=ok?score(ref,cap):0;
+ const L=PGD.lyu,E={km2:PGD.santiago.km2,K:PGD.santiago.poligonos_medio,Kmin:PGD.santiago.poligonos_min,Kmax:PGD.santiago.poligonos_max,area:PGD.area_media_km2,ancho:PGD.ancho_km,
+  lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
+ return{city:ci.id,ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,tot:K*cs[pol],totLibre:K*cs.libre,
+  dia,cob,ref,ok,you:cap,score:sc,valid:true,E,dias:PG.DIAS,q:PG.QP,media:PG.MEDIA}}
+/* ejemplo del reel: capacidad 300, hoy 340, vecino 260 */
+function pgEjemplo(c,a,b){c=c||PGD.ejemplo.capacidad;a=a||PGD.ejemplo.hoy;b=b||PGD.ejemplo.vecino;const pasa=Math.min(Math.max(0,a-c),Math.max(0,c-b));return{c,a,b,sobra:Math.max(0,a-c),espacio:Math.max(0,c-b),pasa,fijaFalta:Math.max(0,a-c),cadenaFalta:Math.max(0,a-c-pasa)}}
+return{poligonos,PG,PGD,PGEO,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
 })();
 /* </core> */
 if(typeof module!=="undefined")module.exports=EC;
