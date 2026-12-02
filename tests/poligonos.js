@@ -1,5 +1,5 @@
-// Reel 22 · Polígonos de reparto: ¿mapa fijo o cadena? · v2b (paleta definitiva del reel, 02-12-2026). Mismo estándar que tests/gps.js y tests/crossdock.js.
-// Prueba: (0) las cifras de src/datos_r022.json contra el guion vigente del reel (fabrica/R022/237_GUION_v6…), contra la orden v6 del reel
+// Reel 22 · Polígonos de reparto: ¿mapa fijo o cadena? · v3 (guion v7: cadena contra mapa fijo, −22 %; 02-12-2026). Antes v2b (paleta definitiva del reel). Mismo estándar que tests/gps.js y tests/crossdock.js.
+// Prueba: (0) las cifras de src/datos_r022.json contra el guion vigente del reel (fabrica/R022/238_GUION_v7…; las cuentas de la línea 2, contra la v6, que la v7 remite), contra la orden v6 del reel
 // (tarjeta 2×3) y contra las cuentas; (0b) la paleta leída del json de la fábrica (paleta_R022_v6b.json; si no está, la v6 o la de partida), con flechas blancas y el verde #2BD46A, y la
 // geometría (geo_generica_v6b.json y geo_capitales_v6b.json: la «Ciudad de ejemplo» de 1.000 km² en 30 polígonos); vecinos con colores distintos, comprobado con una
 // vecindad calculada aparte desde la geometría; (1) bandera sin publicar (PPUB=false); (2) el motor: JS contra la réplica en Python
@@ -7,11 +7,13 @@
 // y de los mapas; (4) entradas inválidas; (5) el teléfono (390 px): el mapa a todo el ancho y con ≥ 55 % del alto antes de simular, el panel
 // debajo sin taparlo, ni el panel ni el pie tapan las tapas de capacidad de la última fila, cada ciudad encuadrada a su silueta; la vista de las 6 capitales (2×3, misma escala); «Por qué pasa» con el detalle,
 // la fórmula y Lyu aparte; (5b) escritorio 1280 px; (6) enlaces; (7) la versión publicada (forzando PPUB=true); 0 errores de JavaScript.
-// Capturas en capturas/r022_v2b/. Uso: node tests/poligonos.js   (PW=<ruta al paquete playwright> si no está instalado; python3 en el PATH)
+// v3: el selector solo trae ZONA FIJA y CADENA (sin botón «sin fronteras»); con cadena, el número grande es «−X %» (la cadena pide X % menos
+// capacidad que el mapa fijo); el texto principal no muestra +36 / +7; «sin fronteras» queda solo como nota técnica; Lyu (−22 %) aparte.
+// Capturas en capturas/r022_v3/. Uso: node tests/poligonos.js   (PW=<ruta al paquete playwright> si no está instalado; python3 en el PATH)
 const {chromium}=require(process.env.PW||"playwright");const serve=require("./serve.js"),env=require("./env.js");
 const fs=require("fs"),path=require("path"),{execFileSync}=require("child_process");
 const checks=[];const ok=(n,c,g)=>{checks.push(!!c);console.log((c?"PASS ":"FAIL ")+n+(g!==undefined?"  → "+JSON.stringify(g):""))};
-const RAIZ=path.join(__dirname,"..");const CAP=path.join(RAIZ,"capturas","r022_v2b");fs.mkdirSync(CAP,{recursive:true});
+const RAIZ=path.join(__dirname,"..");const CAP=path.join(RAIZ,"capturas","r022_v3");fs.mkdirSync(CAP,{recursive:true});
 const D=JSON.parse(fs.readFileSync(path.join(RAIZ,"src","datos_r022.json"),"utf8"));
 const FAB=[path.join(RAIZ,"..","fabrica","R022","prod"),path.join(process.env.HOME||"","encamino","fabrica","R022","prod")].find(f=>fs.existsSync(f));
 const enc=f=>[path.join(RAIZ,"..",f),path.join(process.env.HOME||"","encamino",f)].find(x=>fs.existsSync(x));
@@ -22,19 +24,22 @@ const nfES=(x,d=0)=>x.toLocaleString("es-CL",{minimumFractionDigits:d,maximumFra
 const ANCHO_TXT="1.000 km² ÷ 30 ≈ 33 km² cada uno · ≈6,5 km de ancho (estimación propia; tamaño de polígono: dato de terreno de un operador grande)";
 
 /* ---------- 0 · cifras: archivo de datos contra el guion v6, la orden v6 y las cuentas (sin navegador) ---------- */
-{const G=enc(D.guion);ok("El guion vigente existe: "+D.guion,!!G&&/237_GUION_v6/.test(D.guion),G);
- const g=G?fs.readFileSync(G,"utf8"):"",lin=n=>(g.match(new RegExp("^"+n.replace(".","\\.")+"\\. (.*)$","m"))||[])[1]||"";
+{const G=enc(D.guion),G6=enc(D.guion_cifras_v6);ok("El guion vigente existe: "+D.guion+" (y la v6, a la que remite para las cuentas de la línea 2)",!!G&&/238_GUION_v7/.test(D.guion)&&!!G6,G);
+ const g=G?fs.readFileSync(G,"utf8"):"",g6=G6?fs.readFileSync(G6,"utf8"):"",lin=n=>(g.match(new RegExp("^"+n.replace(".","\\.")+"\\. (.*)$","m"))||[])[1]||"";
  const S=D.santiago,GE=D.generica,C=Object.fromEntries(D.ciudades.map(c=>[c.id,c])),L=D.lyu;
  ok("Guion línea 1: «ochenta y cinco por ciento» = carga_2am_pct 85",/ochenta y cinco por ciento/.test(lin("1"))&&D.carga_2am_pct===85,lin("1"));
- ok("Guion línea 2: «una capital de mil kilómetros cuadrados» en «unos treinta polígonos» de «seis a siete kilómetros» = ciudad de ejemplo 1.000 km², 30 polígonos, 6–7 km",
-  /mil kilómetros cuadrados/.test(lin("2"))&&/unos treinta polígonos/.test(lin("2"))&&/seis a siete kilómetros/.test(lin("2"))&&GE.km2===1000&&GE.poligonos===30&&C.generica.km2===1000&&C.generica.K===30&&GE.ancho_min_km===6&&GE.ancho_max_km===7,lin("2"));
- ok("Guion línea 2: «unos diecisiete en Bogotá» y «más de cien en Buenos Aires» = Bogotá 17 y Buenos Aires 105",/unos diecisiete en Bogotá/.test(lin("2"))&&/más de cien en Buenos Aires/.test(lin("2"))&&C.bogota.K===17&&C.baires.K>100,lin("2"));
+ ok("Guion v7 línea 2: «una capital de mil kilómetros cuadrados se divide en unos treinta» = ciudad de ejemplo 1.000 km², 30 polígonos (6–7 km de ancho en el archivo)",
+  /una capital de mil kilómetros cuadrados se divide en unos treinta/.test(lin("2"))&&GE.km2===1000&&GE.poligonos===30&&C.generica.km2===1000&&C.generica.K===30&&GE.ancho_min_km===6&&GE.ancho_max_km===7,lin("2"));
+ ok("Guion v7 línea 2: «cada carro se arma desde la tarde» (para qué sirven los polígonos)",/cada carro se arma desde la tarde/.test(lin("2")),lin("2"));
+ ok("Guion v7 línea 2: «de diecisiete en Bogotá a más de cien en Buenos Aires» = Bogotá 17 y Buenos Aires 105",/diecisiete en Bogotá/.test(lin("2"))&&/más de cien en Buenos Aires/.test(lin("2"))&&C.bogota.K===17&&C.baires.K>100,lin("2"));
  ok("Guion línea 2: Santiago ya no es el ejemplo de la voz (no aparece en la línea 2)",!/Santiago/.test(lin("2")),lin("2"));
- ok("Guion línea 3: «trescientas», «trescientas cuarenta» y «doscientas sesenta» = ejemplo 300 · 340 · 260",/furgones para trescientas paradas: hoy le tocan trescientas cuarenta, y al vecino, doscientas sesenta/.test(lin("3"))&&D.ejemplo.capacidad===300&&D.ejemplo.hoy===340&&D.ejemplo.vecino===260,lin("3"));
- ok("Guion línea 4: «treinta y seis por ciento» con datos de Singapur = Lyu, fija contra sin fronteras, redondeado",/Singapur, eso costó treinta y seis por ciento más capacidad que sin fronteras/.test(lin("4"))&&Math.round((L.fija/L.libre-1)*100)===36&&L.pais==="Singapur",lin("4"));
- ok("Guion línea 6: «de treinta y seis a siete por ciento», Jordan y Graves = Lyu, cadena contra sin fronteras, redondeado",/Jordan y Graves: con ella, la capacidad extra bajó de treinta y seis a siete por ciento/.test(lin("6"))&&Math.round((L.cadena/L.libre-1)*100)===7,lin("6"));
- ok("Guion, cálculo de la línea 2: «1.147 km² / 35 = 32,8 km²», «2·√(32,8/π) = 6,46 km», «1.000 / 32,8 = 30,5», «Bogotá: 562 / 32,8 = 17», «Buenos Aires: 3.437 / 32,8 = 105» = el archivo",
-  /1\.147 km² \/ 35 = 32,8 km²/.test(g)&&/2·√\(32,8\/π\) = 6,46 km/.test(g)&&/1\.000 \/ 32,8 = 30,5/.test(g)&&/Bogotá: 562 \/ 32,8 = 17/.test(g)&&/Buenos Aires: 3\.437 \/ 32,8 = 105/.test(g)&&D.area_media_km2===32.8&&D.ancho_km===6.46&&S.poligonos_medio===35&&S.km2===1147&&C.bogota.km2===562&&C.baires.km2===3437);
+ ok("Guion v7 línea 3: «trescientas», «trescientas cuarenta» y «doscientas sesenta» = ejemplo 300 · 340 · 260",/furgones para trescientas paradas: hoy le tocan trescientas cuarenta, y al vecino, doscientas sesenta/.test(lin("3"))&&D.ejemplo.capacidad===300&&D.ejemplo.hoy===340&&D.ejemplo.vecino===260,lin("3"));
+ ok(`Guion v7 línea 5: «veintidós por ciento menos capacidad que el mapa fijo» = Lyu 1 − 2.919/3.726 = ${((1-L.cadena/L.fija)*100).toFixed(2)} % (21,66 → 22)`,
+  /Jordan y Graves: en una simulación con datos de Singapur, pidió veintidós por ciento menos capacidad que el mapa fijo/.test(lin("5"))&&((1-L.cadena/L.fija)*100).toFixed(2)==="21.66"&&L.cadena_menos_que_fija_pct===21.66&&Math.round((1-L.cadena/L.fija)*100)===22&&L.pais==="Singapur",lin("5"));
+ ok("Guion v7, cifras: «1 − 2.919/3.726 = 21,66 %» y salen del reel el +36 %, el +7 % y «sin fronteras»",/1 − 2\.919\/3\.726 = \*\*21,66 %\*\*/.test(g)&&/Salen del reel:\*\* el \+36 %, el \+7 % y «sin fronteras»/.test(g));
+ ok("Guion v7: ninguna línea de la voz dice «sin fronteras», «treinta y seis» ni «siete por ciento»",[1,2,3,4,5,6].every(n=>!/sin fronteras|treinta y seis|siete por ciento/.test(lin(String(n)))),[4,5,6].map(n=>lin(String(n))));
+ ok("Guion, cálculo de la línea 2 (v7: «igual que en la v6»; Bogotá y Buenos Aires repetidos en la v7): «1.147 km² / 35 = 32,8 km²», «2·√(32,8/π) = 6,46 km», «1.000 / 32,8 = 30,5», «Bogotá: 562 / 32,8 = 17», «Buenos Aires: 3.437 / 32,8 = 105» = el archivo",
+  /igual que en la v6/.test(g)&&/Bogotá: 562\/32,8 = 17/.test(g)&&/Buenos Aires: 3\.437\/32,8 = 105/.test(g)&&/1\.147 km² \/ 35 = 32,8 km²/.test(g6)&&/2·√\(32,8\/π\) = 6,46 km/.test(g6)&&/1\.000 \/ 32,8 = 30,5/.test(g6)&&/Bogotá: 562 \/ 32,8 = 17/.test(g6)&&/Buenos Aires: 3\.437 \/ 32,8 = 105/.test(g6)&&D.area_media_km2===32.8&&D.ancho_km===6.46&&S.poligonos_medio===35&&S.km2===1147&&C.bogota.km2===562&&C.baires.km2===3437);
  {const O=enc(D.orden_reel),o=O?fs.readFileSync(O,"utf8"):"";const N=D.grilla.n;
   ok("Orden v6 del reel, tarjeta 2×3: «Santiago 30–40, Bogotá ≈17, Lima ≈27, Madrid ≈42, Ciudad de México ≈77 y Buenos Aires ≈105» = la grilla del archivo y los K de cada ciudad",
    /Santiago 30–40, Bogotá ≈17, Lima ≈27, Madrid ≈42, Ciudad de México ≈77 y Buenos Aires ≈105/.test(o)&&N.santiago==="30–40"&&["bogota","lima","madrid","cdmx","baires"].every(k=>N[k]==="≈"+C[k].K)&&C.santiago.rango.join("–")==="30–40",N);
@@ -136,23 +141,35 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
  {const c=await p.evaluate(()=>{const bad=[];for(const[K,cv]of[[30,15],[17,40],[105,15],[5,0]]){const s=EC.pgSim(K,cv);for(let d=0;d<s.n.length/K;d+=7){const x=Array.from(s.n.subarray(d*K,d*K+K)),q=s.req.cadena[d],c0=EC.pgCascada(x,q);
     const tot=x.reduce((a,b)=>a+b,0),sc=c0.carga.reduce((a,b)=>a+b,0);if(c0.sinAtender!==0||sc!==tot||c0.t.some((t,i)=>t>x[i]||t<0))bad.push([K,cv,d]);if(q>0&&EC.pgCadenaOk(x,K,q-1))bad.push([K,cv,d,"no es la mínima"])}}return bad});
   ok("La cascada del día por la cadena: con la capacidad que pide la cadena nada queda sin atender, cada borde pasa a lo más sus propias paradas y no se pierde ninguna",c.length===0,c.slice(0,3))}
- /* textos más livianos: el resultado en una línea; Lyu solo en «Por qué pasa», rotulado aparte */
- {const m=await p.evaluate(()=>ECAPP.metrics("poligonos")),r=EC.poligonos(R.def);const l=m[0].l.replace(/<[^>]+>/g,"");
-  ok("Resultado en una línea grande: «Zona fija N · cadena N · sin fronteras N» = el modelo, rotulado «simulación del laboratorio»; sin Lyu, sin nota y sin métricas de más",
-   m.length===1&&l.includes(`Zona fija ${nfES(r.cs.fija)} · cadena ${nfES(r.cs.cadena)} · sin fronteras ${nfES(r.cs.libre)}`)&&/simulación del laboratorio/.test(l)&&!/Lyu|Singapur|\+36|\+7 %/.test(l)&&!m[0].note,[l,m.length,m[0].note])}
-
+ /* v3: el resultado principal es cadena contra mapa fijo; sin «sin fronteras», sin +36 / +7 y Lyu aparte */
+ {const m=await p.evaluate(()=>{const r=[];for(const pol of ["fija","cadena"])r.push(ECAPP.LAB.poligonos.game.metrics(Object.assign({},ECAPP.LAB.poligonos.def,{pol})));return r}),r=EC.poligonos(R.def),X=Math.round(r.menos*100);
+  const lc=m[1][0].l.replace(/<[^>]+>/g,""),lf=m[0][0].l.replace(/<[^>]+>/g,"");
+  ok(`Resultado principal con cadena: número grande «−${X} %» y «la cadena pide ${X} % menos capacidad que el mapa fijo» = 1 − ${r.cs.cadena}/${r.cs.fija} del modelo, rotulado «simulación del laboratorio»`,
+   m[1].length===1&&m[1][0].v==="−"+X+"\u00a0%"&&m[1][0].u===`la cadena pide ${X}\u00a0% menos capacidad que el mapa fijo`&&Math.abs(r.menos-(1-r.cs.cadena/r.cs.fija))<1e-12&&lc.includes(`Zona fija ${nfES(r.cs.fija)} · cadena ${nfES(r.cs.cadena)}`)&&/simulación del laboratorio/.test(lc),[m[1][0].v,m[1][0].u,lc]);
+  ok("Con zona fija, el número grande son sus paradas por polígono (invita a probar la cadena)",m[0].length===1&&m[0][0].v===nfES(r.cs.fija)&&/paradas por polígono con zona fija/.test(m[0][0].u),[m[0][0].v,m[0][0].u]);
+  const TXT=lc+lf+m[1][0].u+m[0][0].u;
+  ok("El resultado principal no muestra «sin fronteras», +36, +7, Lyu ni Singapur",!/sin fronteras|no borders|\+36|\+7 %|\+ ?7\b|Lyu|Singapur/i.test(TXT),TXT);
+  const ops=await p.evaluate(()=>ECAPP.LAB.poligonos.game.rule.opts.map(o=>o[0]));
+  ok("Modos del selector: solo ZONA FIJA y CADENA (sin fronteras sale de los botones)",ops.join()==="fija,cadena"&&EC.PG.SEL.join()==="fija,cadena",ops);
+  const bt=await p.evaluate(()=>[...document.querySelectorAll("#rulepick button")].map(b=>b.textContent.trim()));
+  ok("En pantalla, el selector trae 2 botones («Zona fija» y «Cadena») y ninguno dice «sin fronteras»",bt.length===2&&/Zona fija/.test(bt[0])&&/Cadena/.test(bt[1])&&!bt.some(t=>/fronteras/i.test(t)),bt);
+  const pan=await p.evaluate(()=>document.getElementById("panel").innerText);
+  ok("Antes de simular, el panel muestra «Con polígonos, cada carro se arma desde la tarde»",pan.includes("Con polígonos, cada carro se arma desde la tarde."),pan.slice(0,160));
+  const tx0=await p.evaluate(()=>{const L=ECAPP.LAB.poligonos,G=L.game,st=Object.assign({},L.def,{pol:"cadena"}),r=EC.poligonos(st);return L.lede.es+" "+L.chip+" "+G.share(st)+" "+G.aha(st)+" "+JSON.stringify(L.story(r,st))+" "+G.ouch(st)});
+  ok("Texto principal (entrada, chip, relato, «¡Ajá!», compartir): sin +36 / +7 y sin «sin fronteras»; el chip dice «−22 %»",!/\+36|\+ ?7 %|sin fronteras/.test(tx0)&&/^−22 %$/.test(await p.evaluate(()=>ECAPP.LAB.poligonos.chip)),tx0.match(/\+36|\+ ?7 %|sin fronteras/));}
  /* 3 · barrido de TODAS las combinaciones: 7 ciudades × 5–150 polígonos × 0–40 % de variación, los 3 modos y la capacidad, en ES y EN */
  const sw=await p.evaluate(()=>{const bad=[];let n=0,nt=0;const L=ECAPP.LAB.poligonos,G=L.game;const RX=/NaN|undefined|Infinity|∞|−-|--|\[object|null/;const ciu=EC.PG.CIU;
   for(const lg of ["es","en"]){document.getElementById("lang-"+lg).click();
-   for(let ci=0;ci<ciu.length;ci++)for(let K=5;K<=150;K++)for(let cv=0;cv<=40;cv++){const pol=EC.PG.MODOS[(ci+K+cv)%3],cap=200+((K*7+cv*13+ci*31)%401),st={ci,K,cv,pol,cap};const r=EC.poligonos(st);n++;
+   for(let ci=0;ci<ciu.length;ci++)for(let K=5;K<=150;K++)for(let cv=0;cv<=40;cv++){const pol=EC.PG.SEL[(ci+K+cv)%2],cap=200+((K*7+cv*13+ci*31)%401),st={ci,K,cv,pol,cap};const r=EC.poligonos(st);n++;
     if(r.city!==ciu[ci]||r.K!==K||r.cv!==cv||r.pol!==pol||r.cap!==cap)bad.push(["estado",st]);
     if(!(r.cs.libre<=r.cs.cadena&&r.cs.cadena<=r.cs.fija&&r.cs.libre>0))bad.push(["orden de los modos",st,r.cs]);
     if(!(isFinite(r.ancho)&&r.ancho>0&&Math.abs(r.ancho-2*Math.sqrt(r.km2/K/Math.PI))<1e-9&&Math.abs(r.apol*K-r.km2)<1e-6))bad.push(["ancho",st]);
     if(!(r.score>=0&&r.score<=100+1e-9)||(r.ok!==(r.cob.cadena>=0.98-1e-12))||(!r.ok&&r.score!==0))bad.push(["puntaje",st,r.score]);
     if(r.dia.x.length!==K||r.dia.cadena.carga.reduce((a,b)=>a+b,0)!==r.dia.tot||r.dia.fija.rojos!==r.dia.x.filter(q=>q>cap).length)bad.push(["día",st]);
-    if(lg==="es"?(cv%2===0||K%3===0):(cv%10===0&&K%5===0)){nt++;const txt=JSON.stringify(G.metrics(st))+G.share(st)+G.aha(st)+G.ouch(st)+JSON.stringify(G.score(st))+JSON.stringify(L.story(r,st))+L.math.map(x=>x.s(st)).join("")+JSON.stringify(L.aha.t(st))+L.refLine(r)+L.extraSheet.html(st).replace(/<[^>]*>/g," ");if(RX.test(txt))bad.push([st,txt.match(RX)[0]])}}}
+    if(!(Math.abs(r.menos-(1-r.cs.cadena/r.cs.fija))<1e-12&&r.menos>=0&&r.menos<1))bad.push(["menos",st,r.menos]);
+    if(lg==="es"?(cv%2===0||K%3===0):(cv%10===0&&K%5===0)){nt++;const txt=JSON.stringify(G.metrics(st))+G.share(st)+G.aha(st)+G.ouch(st)+JSON.stringify(G.score(st))+JSON.stringify(L.story(r,st))+L.math.map(x=>x.s(st)).join("")+JSON.stringify(L.aha.t(st))+L.refLine(r)+L.extraSheet.html(st).replace(/<[^>]*>/g," ");if(RX.test(txt))bad.push([st,txt.match(RX)[0]]);const prin=JSON.stringify(G.metrics(st))+G.share(st)+G.aha(st)+JSON.stringify(L.story(r,st));if(/sin fronteras|no borders|\+36|\+7 %/.test(prin))bad.push(["texto principal",st,prin.match(/sin fronteras|no borders|\+36|\+7 %/)[0]])}}}
   document.getElementById("lang-es").click();return{n,nt,nb:bad.length,bad:bad.slice(0,6)}});
- ok(`Barrido: ${sw.n} configuraciones (7 ciudades × polígonos 5–150 × variación 0–40 %, con los 3 modos y capacidades 200–600 repartidos, en ES y EN): estado fiel, sin fronteras ≤ cadena ≤ fija, ancho 2·√(A/π), puntaje 0–100 y 0 si no cubre, el día cuadra; ${sw.nt} juegos de textos sin NaN ni textos rotos`,sw.nb===0&&sw.n===2*7*146*41,sw.bad);
+ ok(`Barrido: ${sw.n} configuraciones (7 ciudades × polígonos 5–150 × variación 0–40 %, con los 2 modos y capacidades 200–600 repartidos, en ES y EN): estado fiel, sin fronteras ≤ cadena ≤ fija (calculado aparte), «menos» = 1 − cadena/fija, ancho 2·√(A/π), puntaje 0–100 y 0 si no cubre, el día cuadra; ${sw.nt} juegos de textos sin NaN ni textos rotos y sin «sin fronteras» ni +36 / +7 en el texto principal`,sw.nb===0&&sw.n===2*7*146*41,sw.bad);
  const mp=await p.evaluate(()=>{const bad=[];let n=0,cn=0,cl=0;const NC=EC.PGPAL.hex.length;for(const c of EC.PG.CIU){const Ks=[];for(let K=5;K<=150;K+=5)Ks.push(K);Ks.push(EC.pgCiu(c).K);
    for(const K of Ks){const M=EC.pgMapa(c,K),A=M.areas.reduce((a,b)=>a+b,0);n++;cn+=M.cadena.length;cl+=M.vecinosEnCadena;
     if(M.celdas.length!==K||M.areas.some(a=>!(a>0)))bad.push([c,K,"celdas"]);
@@ -165,14 +182,14 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
  ok(`La cadena va casi siempre de vecino en vecino: ${(mp.frac*100).toFixed(1)} % de los eslabones en el barrido; en las ciudades del reel ${Object.entries(mp.st).map(([k,v])=>k+" "+v[0]+"/"+v[1]).join(", ")}`,mp.frac>0.85&&Object.values(mp.st).every(v=>v[0]/v[1]>0.85),mp.st);
 
  /* 4 · entradas inválidas: por la URL y directo al motor */
- await p.goto(U+"?caso=poligonos&ciudad=narnia&poligonos=999&variacion=-5&capacidad=abc&regla=todas");await p.waitForSelector("#play");await p.waitForTimeout(1200);
+ await p.goto(U+"?caso=poligonos&ciudad=narnia&poligonos=999&variacion=-5&capacidad=abc&regla=libre");await p.waitForSelector("#play");await p.waitForTimeout(1200);
  {const st=await p.evaluate(()=>{const r=EC.poligonos(ECAPP.STATE.poligonos);return{city:r.city,K:r.K,cv:r.cv,cap:r.cap,pol:r.pol,t:document.body.innerText}});
-  ok("Entradas inválidas por la URL (ciudad «narnia», 999 polígonos, −5 % de variación, capacidad «abc», regla «todas»): ciudad de ejemplo, 150, 0 %, 340, zona fija y sin NaN",st.city==="generica"&&st.K===150&&st.cv===0&&st.cap===340&&st.pol==="fija"&&!/NaN|undefined|Infinity/.test(st.t),{city:st.city,K:st.K,cv:st.cv,cap:st.cap,pol:st.pol})}
+  ok("Entradas inválidas por la URL (ciudad «narnia», 999 polígonos, −5 % de variación, capacidad «abc», regla «libre», que ya no existe): ciudad de ejemplo, 150, 0 %, 340, zona fija y sin NaN",st.city==="generica"&&st.K===150&&st.cv===0&&st.cap===340&&st.pol==="fija"&&!/NaN|undefined|Infinity/.test(st.t),{city:st.city,K:st.K,cv:st.cv,cap:st.cap,pol:st.pol})}
  await p.goto(U+"?caso=poligonos&ciudad=9&poligonos=0&variacion=99&capacidad=5000");await p.waitForSelector("#play");await p.waitForTimeout(1200);
  {const st=await p.evaluate(()=>{const r=EC.poligonos(ECAPP.STATE.poligonos);return{city:r.city,K:r.K,cv:r.cv,cap:r.cap,t:document.body.innerText}});
   ok("Fuera de rango por la URL (ciudad 9, 0 polígonos, 99 %, capacidad 5.000): se acotan a 5 polígonos, 40 % y 600, sin NaN",st.K===5&&st.cv===40&&st.cap===600&&!/NaN|undefined|Infinity/.test(st.t),{city:st.city,K:st.K,cv:st.cv,cap:st.cap})}
  {const v=await p.evaluate(()=>[{K:NaN,cv:"x",cap:null,pol:7,city:"?"},{ci:-3,K:-1,cv:1e9,cap:-50},{ci:"2",K:"42",cv:"15",cap:"300",pol:"cadena"},{K:Infinity,cv:-Infinity,cap:Infinity},{}].map(o=>{const r=EC.poligonos(o);return{city:r.city,K:r.K,cv:r.cv,cap:r.cap,pol:r.pol,f:[r.cs.fija,r.cs.cadena,r.cs.libre,r.ancho,r.score].every(isFinite)}}));
-  ok("Entradas inválidas directo al motor (NaN, texto, negativos, infinitos, vacío): valores acotados, números finitos; «2», «42», «15», «300» como texto se leen bien; vacío = ciudad de ejemplo con 30",v.every(x=>x.f&&x.K>=5&&x.K<=150&&x.cv>=0&&x.cv<=40&&x.cap>=200&&x.cap<=600&&["fija","cadena","libre"].includes(x.pol))&&v[2].city==="lima"&&v[2].K===42&&v[2].cv===15&&v[2].cap===300&&v[2].pol==="cadena"&&v[4].city==="generica"&&v[4].K===30,v)}
+  ok("Entradas inválidas directo al motor (NaN, texto, negativos, infinitos, vacío): valores acotados, números finitos; «2», «42», «15», «300» como texto se leen bien; vacío = ciudad de ejemplo con 30",v.every(x=>x.f&&x.K>=5&&x.K<=150&&x.cv>=0&&x.cv<=40&&x.cap>=200&&x.cap<=600&&["fija","cadena"].includes(x.pol))&&v[2].city==="lima"&&v[2].K===42&&v[2].cv===15&&v[2].cap===300&&v[2].pol==="cadena"&&v[4].city==="generica"&&v[4].K===30,v)}
 
  /* 5 · el teléfono (390 px): el mapa arriba, a todo el ancho y con ≥ 55 % del alto; el panel debajo, sin taparlo; cada ciudad a su silueta */
  const geom=async pg=>pg.evaluate(()=>{const st=document.getElementById("stage").getBoundingClientRect(),pn=document.getElementById("panel").getBoundingClientRect(),h=ECAPP.S.huella(),
@@ -202,7 +219,7 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
     c.sc.flecha==="#F2F4F8"&&c.sc.sombra==="#05060C"&&c.sc.sombra_op>0.3&&c.sc.verde==="#2BD46A"&&c.sc.rojo==="#D90F0D"&&cad.length>=2&&cad.every(l=>l[1]==="rgb(242, 244, 248)"&&/rgba\(5, 6, 12/.test(l[2]))&&!c.lb.some(l=>/\by\b/.test(l[0])),{sc:c.sc,lb:c.lb.slice(0,3)})}
   ok(`Teléfono, ${ciudad}: después de simular el mapa no se achica (la misma huella antes y con cadena)`,Math.abs((x.cad.g.hx[1]-x.cad.g.hx[0])-(G.hx[1]-G.hx[0]))<2&&Math.abs(x.cad.g.st.h-G.st.h)<1,[G.hx,x.cad.g.hx]);
   ok(`Teléfono, ${ciudad}, después de ▶ con zona fija: el número grande = el modelo (${nfES(r.cs.fija)}) y el mapa marca los polígonos que revientan (+N)`,x.fija.rv===nfES(r.cs.fija)&&(r.dia.fija.rojos===0||x.fija.lbl.some(l=>/^\+\d/.test(l))),[x.fija.rv,x.fija.lbl.slice(2,5)]);
-  ok(`Teléfono, ${ciudad}, con cadena: el número grande = el modelo (${nfES(x.cad.r.cs.cadena)}) y el mapa muestra la cascada 1 → 2 → 3`,x.cad.rv===nfES(x.cad.r.cs.cadena)&&x.cad.lbl.some(l=>/^1 →/.test(l))&&x.cad.lbl.some(l=>/^2( →)?$/.test(l)),[x.cad.rv,x.cad.lbl.slice(2,6)])}
+  ok(`Teléfono, ${ciudad}, con cadena: el número grande = «−${Math.round(x.cad.r.menos*100)} %» del modelo (${nfES(x.cad.r.cs.fija)} → ${nfES(x.cad.r.cs.cadena)}) y el mapa muestra la cascada 1 → 2 → 3`,x.cad.rv==="−"+Math.round(x.cad.r.menos*100)+"\u00a0%"&&x.cad.lbl.some(l=>/^1 →/.test(l))&&x.cad.lbl.some(l=>/^2( →)?$/.test(l)),[x.cad.rv,x.cad.lbl.slice(2,6)])}
  ok("Sin desborde horizontal a 390 px",await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.getElementById("app").scrollWidth<=innerWidth));
  /* teléfono más bajo (barras del navegador): ni el panel ni el pie tapan las tapas de la última fila en ninguna ciudad */
  {const cx=await b.newContext(Object.assign({},VIEW,{viewport:{width:390,height:664},deviceScaleFactor:1}));const q=await cx.newPage();await env(q);const bad=[];
@@ -247,7 +264,9 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
   ok("Por qué pasa, paso 2: BHH, la distancia por parada escala con √(A/n), k = 0,765",/Beardwood, Halton y Hammersley/.test(sh)&&/0,765/.test(sh)&&/√/.test(sh));
   ok("Por qué pasa, paso 3: la idea de la cadena (Jordan y Graves) con 300 · 340 · 260",/La idea de la cadena \(Jordan y Graves\)/.test(sh)&&/340 − 300 = 40 paradas sin furgón/.test(sh)&&/260 \+ 40 = 300/.test(sh));
   ok("Por qué pasa: la objeción visible «Con más densidad, los polígonos son más chicos», con Bogotá de ejemplo",/Con más densidad, los polígonos son más chicos/.test(sh)&&/Bogotá: 562 ÷ 32,8 = 17 polígonos/.test(sh));
-  ok("Por qué pasa: la simulación del laboratorio y la referencia publicada de Lyu en pasos separados, con +36,04 %, +6,57 % y +27,6 %",/Capacidad para cubrir el 98 % de los días \(simulación del laboratorio\)/.test(sh)&&/La referencia publicada \(Lyu y otros, 2019\)/.test(sh)&&/\+36,04 %/.test(sh)&&/\+6,57 %/.test(sh)&&/\+27,6 %/.test(sh));
+  ok("Por qué pasa: la simulación del laboratorio (cadena contra fija) y, aparte, Lyu: «Lyu et al. 2019 · Singapur · objetivo 98 %: la cadena pidió 22 % menos capacidad que la zona fija (3.726 → 2.919)», con 21,66 %",/Capacidad para cubrir el 98 % de los días \(simulación del laboratorio\)/.test(sh)&&/La referencia publicada \(Lyu y otros, 2019\)/.test(sh)&&sh.includes("Lyu et al. 2019 · Singapur · objetivo 98 %: la cadena pidió 22 % menos capacidad que la zona fija (3.726 → 2.919)")&&/21,66 % menos/.test(sh));
+  ok("Por qué pasa: las tres cifras de Lyu quedan con su explicación (+36,04 %, +6,57 % y +27,6 % contra el mínimo sin fronteras)",/Las tres cifras de la tabla 2/.test(sh)&&/\+36,04 %/.test(sh)&&/\+6,57 %/.test(sh)&&/\+27,6 %/.test(sh));
+  ok("Por qué pasa: «sin fronteras» solo como nota técnica: «el mínimo teórico sería rutear toda la ciudad cada día sin polígonos, pero obliga a esperar la carga y no deja armar los carros desde la tarde»",sh.includes("el mínimo teórico sería rutear toda la ciudad cada día sin polígonos, pero obliga a esperar la carga y no deja armar los carros desde la tarde")&&/Nota técnica/.test(sh));
   ok("Por qué pasa: las 6 capitales con su punto medio y su rango",["Santiago 1.147 → 35 (30–40)","Bogotá 562 → 17 (15–20)","Lima 891 → 27 (23–31)","Madrid 1.365 → 42 (36–48)","Ciudad de México 2.530 → 77 (66–88)","Buenos Aires 3.437 → 105 (90–120)"].every(x=>sh.includes(x)));
   ok("«Por qué pasa» trae las 6 fichas: Lyu, Jordan y Graves, Daganzo, BHH, Demographia y el cálculo propio",await p.evaluate(()=>["lyu2019","jordangraves1995","daganzo1984","bhh1959","demographia2025","encamino_r022"].every(id=>!!document.querySelector(`#sheet [data-book="${id}"]`))))}
  await p.screenshot({path:path.join(CAP,"poligonos_390_por_que_pasa.png")});
@@ -256,7 +275,8 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
  await p.evaluate(()=>ECAPP.closeSheet());await p.waitForTimeout(300);
  /* inglés */
  await p.evaluate(()=>document.getElementById("lang-en").click());await p.waitForTimeout(500);
- {const m=await p.evaluate(()=>ECAPP.metrics("poligonos"));ok("En inglés: «stops per polygon», «Fixed zone … · chain … · no borders …» y «lab simulation», sin Lyu en el resultado",/^stops per polygon with/.test(m[0].u)&&/Fixed zone \d/.test(m[0].l.replace(/<[^>]+>/g,""))&&/lab simulation/.test(m[0].l)&&!/Lyu/.test(m[0].l),[m[0].u,m[0].l.replace(/<[^>]+>/g,"").slice(0,80)])}
+ {const m=await p.evaluate(()=>ECAPP.metrics("poligonos"));const mc=await p.evaluate(()=>ECAPP.LAB.poligonos.game.metrics(Object.assign({},ECAPP.LAB.poligonos.def,{pol:"cadena"})));
+  ok("En inglés: «stops per polygon with a fixed zone», «Fixed zone … · chain …», «lab simulation» y con cadena «the chain needs X % less capacity than the fixed map», sin Lyu ni «no borders»",/^stops per polygon with a fixed zone/.test(m[0].u)&&/Fixed zone \d/.test(m[0].l.replace(/<[^>]+>/g,""))&&/lab simulation/.test(m[0].l)&&!/Lyu|no borders/.test(m[0].l+mc[0].l)&&/^the chain needs \d+\u00a0% less capacity than the fixed map$/.test(mc[0].u),[m[0].u,mc[0].u])}
  await p.evaluate(()=>document.getElementById("lang-es").click());await p.waitForTimeout(300);
  /* 6 · enlaces: compartir → abrir da el mismo estado; las fuentes enlazan bien */
  {await p.evaluate(()=>ECAPP.set("poligonos",{ci:EC.PG.CIU.indexOf("cdmx"),K:70,cv:22,cap:410,pol:"cadena"}));const u=await p.evaluate(()=>ECAPP.shareURL("poligonos"));
@@ -278,7 +298,7 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
  /* 5b · escritorio 1280 px: ciudad de ejemplo y Buenos Aires; el panel no tapa el mapa */
  {const cx=await b.newContext(DESK);const q=await cx.newPage();await env(q);const er=vigila(q);
   for(const ciudad of ["generica","baires"]){const x=await corre(false,q,ciudad,"poligonos_1280",{antes:ciudad==="generica",fija:ciudad==="generica"});
-   ok(`Escritorio, ${ciudad}: zona fija ${x.fija.rv} y cadena ${x.cad.rv} = el modelo`,x.fija.rv===nfES(x.cad.r.cs.fija)&&x.cad.rv===nfES(x.cad.r.cs.cadena),[x.fija.rv,x.cad.rv]);
+   ok(`Escritorio, ${ciudad}: zona fija ${x.fija.rv} y cadena ${x.cad.rv} = el modelo`,x.fija.rv===nfES(x.cad.r.cs.fija)&&x.cad.rv==="−"+Math.round(x.cad.r.menos*100)+"\u00a0%",[x.fija.rv,x.cad.rv]);
    const g=x.cad.g;ok(`Escritorio, ${ciudad}: el panel de resultado (a la derecha) no tapa la silueta de la ciudad`,g.hx[1]<=g.pn.l+2,{mapa:g.hx,panel:g.pn.l})}
   const tapa=await q.evaluate(()=>{const P=document.getElementById("panel").getBoundingClientRect(),L=[...document.querySelectorAll(".labels .lbl")].map(e=>e.getBoundingClientRect());return{tapados:L.filter(a=>a.left<P.right&&P.left<a.right&&a.top<P.bottom&&P.top<a.bottom).length,n:L.length}});
   ok("Escritorio 1280 × 800: el panel de resultado no tapa ningún rótulo del mapa",tapa.tapados===0,tapa);

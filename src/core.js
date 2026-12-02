@@ -284,7 +284,8 @@ function crossdock(o){const k=cdClamp(o.k,CD.KMIN,CD.KMAX,CD.K0),m=cdClamp(o.m,C
    (Demographia 2025), 30–40 polígonos (dato de terreno), ancho equivalente 2·√(A/π) ≈ 6,5 km; capitales 562/891/1.365/2.530/3.437 km²
    → 17/27/42/77/105 polígonos del mismo tamaño (estimación propia); ejemplo 300 · 340 · 260 (ilustrativo).
    REFERENCIA PUBLICADA (nunca se mezcla con la simulación): Lyu et al. 2019, Management Science 65(11), tabla 2, Singapur, 28 distritos,
-   objetivo 98 %: zona fija 3.726, cadena 2.919, sin fronteras 2.739 → +36 % y +7 %. Principio de la cadena: Jordan y Graves 1995.
+   objetivo 98 %: zona fija 3.726 → cadena 2.919 = 22 % menos capacidad (1 − 2.919/3.726 = 21,66 %; guion v7). Sin fronteras 2.739 queda solo
+   como nota técnica. Principio de la cadena: Jordan y Graves 1995.
    SIMULACIÓN DEL LABORATORIO: el motor de demanda de insumos/poligonos/sim_poligonos.py (paradas de cada polígono y día =
    Poisson(media · semana · max(0, Normal(1, cv)))) con un generador portátil (mulberry32 = rngFrom) para que la réplica en Python
    (tests/sim_poligonos_lab.py) dé lo mismo con la misma semilla. Capacidad para cubrir el 98 % de los días, por polígono:
@@ -297,7 +298,8 @@ function crossdock(o){const k=cdClamp(o.k,CD.KMIN,CD.KMAX,CD.K0),m=cdClamp(o.m,C
 let PGD="@@DATOS_R022@@",PGEO="@@GEO_R022@@",PGPAL="@@PAL_R022@@";
 if(typeof PGD==="string"&&typeof require==="function"){PGD=require("./datos_r022.json");PGEO=require("./geo_r022.json");PGPAL=require("./paleta_r022.json")}
 const PGS0=PGD.sim;
-const PG={MODOS:["fija","cadena","libre"],CIU:PGD.ciudades.map(c=>c.id),KMIN:PGS0.K_min,KMAX:PGS0.K_max,CVMIN:PGS0.cv_min,CVMAX:PGS0.cv_max,CV0:PGS0.cv_pct,
+/* v3: el selector solo trae ZONA FIJA y CADENA; «sin fronteras» (libre) se sigue calculando, solo para la nota técnica de «Por qué pasa» */
+const PG={MODOS:["fija","cadena","libre"],SEL:["fija","cadena"],CIU:PGD.ciudades.map(c=>c.id),KMIN:PGS0.K_min,KMAX:PGS0.K_max,CVMIN:PGS0.cv_min,CVMAX:PGS0.cv_max,CV0:PGS0.cv_pct,
  CAPMIN:PGS0.cap_min,CAPMAX:PGS0.cap_max,CAP0:PGS0.cap0,MEDIA:PGS0.media,DIAS:PGS0.dias,SEM:PGS0.semana,QP:PGS0.cobertura_pct,SEED:PGS0.semilla,BHK:PGD.bhh_k};
 const pgCiu=id=>PGD.ciudades.find(c=>c.id===id)||PGD.ciudades[0];
 const pgInt=(v,a,b,d)=>{if(v===null||v===undefined||v==="")return d;v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d};
@@ -391,9 +393,9 @@ function pgMapa(id,K0){const ci=pgCiu(id),K=pgInt(K0,PG.KMIN,PG.KMAX,ci.K),key=c
   vias:sil.g&&sil.g.vias?Object.entries(sil.g.vias).map(([k,v])=>({k,op:v.op,lineas:v.lineas.map(L=>L.map(q=>[q[0]*sil.esc,q[1]*sil.esc]))})):[],
   bbox:[x0,y0,x1,y1],toques:VT,choques:VT.reduce((s,v,i)=>s+v.filter(j=>col[j]===col[i]).length,0)/2}}
 const pgPct=(a,b)=>a/b-1;
-function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.CIU.length-1,0)]),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.MODOS.includes(o.pol)?o.pol:"fija",
+function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.CIU.length-1,0)]),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.SEL.includes(o.pol)?o.pol:"fija",
   cap=pgInt(o.cap,PG.CAPMIN,PG.CAPMAX,PG.CAP0),sim=pgSim(K,cv),cs=sim.cs;
- const extra={fija:pgPct(cs.fija,cs.libre),cadena:pgPct(cs.cadena,cs.libre),libre:0},fijaVsCadena=pgPct(cs.fija,cs.cadena);
+ const extra={fija:pgPct(cs.fija,cs.libre),cadena:pgPct(cs.cadena,cs.libre),libre:0},fijaVsCadena=pgPct(cs.fija,cs.cadena),menos=1-cs.cadena/cs.fija;
  const apol=ci.km2/K,ancho=2*Math.sqrt(apol/Math.PI),porParada=PG.BHK*Math.sqrt(apol/PG.MEDIA);
  /* el día dibujado, con TU capacidad por polígono (en orden de la cadena) */
  const d=sim.dia,x=Array.from(sim.n.subarray(d*K,d*K+K)),tot=sim.tot[d],cas=pgCascada(x,cap),sobre=x.map(q=>Math.max(0,q-cap));
@@ -402,8 +404,8 @@ function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.
  const ref=cs.cadena,ok=cob.cadena>=PG.QP/100-1e-12,sc=ok?score(ref,cap):0;
  const L=PGD.lyu,G0=PGD.generica,E={km2:G0.km2,K:G0.poligonos,area:G0.km2/G0.poligonos,ancho:2*Math.sqrt(G0.km2/G0.poligonos/Math.PI),
   stgo:{km2:PGD.santiago.km2,K:PGD.santiago.poligonos_medio,Kmin:PGD.santiago.poligonos_min,Kmax:PGD.santiago.poligonos_max,area:PGD.area_media_km2,ancho:PGD.ancho_km},
-  lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
- return{city:ci.id,idx:PG.CIU.indexOf(ci.id),ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,tot:K*cs[pol],totLibre:K*cs.libre,
+  lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100,menos:(1-L.cadena/L.fija)*100},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
+ return{city:ci.id,idx:PG.CIU.indexOf(ci.id),ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,menos,tot:K*cs[pol],totLibre:K*cs.libre,
   dia,cob,ref,ok,you:cap,score:sc,valid:true,E,dias:PG.DIAS,q:PG.QP,media:PG.MEDIA}}
 /* ejemplo del reel: capacidad 300, hoy 340, vecino 260 */
 function pgEjemplo(c,a,b){c=c||PGD.ejemplo.capacidad;a=a||PGD.ejemplo.hoy;b=b||PGD.ejemplo.vecino;const pasa=Math.min(Math.max(0,a-c),Math.max(0,c-b));return{c,a,b,sobra:Math.max(0,a-c),espacio:Math.max(0,c-b),pasa,fijaFalta:Math.max(0,a-c),cadenaFalta:Math.max(0,a-c-pasa)}}

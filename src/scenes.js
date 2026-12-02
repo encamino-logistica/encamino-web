@@ -724,7 +724,7 @@ function sceneFedex(st){const MAP=EC.FXMAP,ASP=MAP.asp,MW=30,MD=MW*ASP,W=MW+1.6,
    v2b: las flechas y los números de la cadena van en blanco (#F2F4F8) con una sombra oscura suave; el amarillo queda solo para resaltar texto.
    Un día simulado (el más exigente que la cadena cubre con su capacidad del 98 %), con TU capacidad por polígono: cada polígono levanta
    una columna con sus paradas y una tapa con el tope. Zona fija: los que revientan se ponen rojos. Cadena: los carros de borde pasan al
-   siguiente de la vuelta, en cascada (1 → 2 → 3), y los que reciben se ponen verdes. Sin fronteras: el mapa se borra y todo se reparte.
+   siguiente de la vuelta, en cascada (1 → 2 → 3), y los que reciben se ponen verdes. (Desde la v3 el motor ya no entrega «sin fronteras»: sus ramas quedan sin uso.)
    El encuadre sigue la silueta de cada ciudad (no el cuadrado de la maqueta): las grandes no quedan como estampilla. */
 const pgHex=h=>parseInt(String(h).replace("#",""),16);
 function scenePoligonos(st){const MW=30,PAL=EC.PGPAL,R_=PAL.reservados,{scene,g}=diorama(0,0);
