@@ -1,7 +1,8 @@
 {
  "_que": "Reel 22 · Polígonos de reparto: TODAS las cifras del laboratorio ?reel=22. El build las inyecta en el núcleo (EC.PGD) y las pruebas (tests/poligonos.js) las leen de aquí y las comparan con el guion. v2 (reel v6): la ciudad por defecto es la «Ciudad de ejemplo» de 1.000 km² con 30 polígonos; las 6 capitales quedan como opciones (orden por área) y en la vista 2×3.",
- "guion": "fabrica/R022/238_GUION_v7_2026-12-02.md",
-  "guion_cifras_v6": "fabrica/R022/237_GUION_v6_2026-12-02.md",
+ "guion": "fabrica/R022/239_GUION_v8_2026-12-02.md",
+ "guion_cifras_v7": "fabrica/R022/238_GUION_v7_2026-12-02.md",
+ "guion_cifras_v6": "fabrica/R022/237_GUION_v6_2026-12-02.md",
  "orden_reel": "oficina/ordenes/ORDEN_R022_v6_ciudad_generica_y_paleta_0212.md",
  "generica": {
   "id": "generica",
@@ -147,12 +148,20 @@
   "fija_pct": 36.04,
   "cadena_pct": 6.57,
   "fija_vs_cadena_pct": 27.6,
-    "cadena_menos_que_fija_pct": 21.66,
+  "cadena_menos_que_fija_pct": 21.66,
   "distritos": 28,
   "objetivo_pct": 98,
   "pais": "Singapur",
   "cita": "Lyu, Cheung, Chou, Teo, Zheng y Zhong (2019), Management Science 65(11):5091–5109, tabla 2",
-  "doi": "10.1287/mnsc.2018.3169"
+  "doi": "10.1287/mnsc.2018.3169",
+  "furgones": {
+   "de": 100,
+   "usa": 78.3,
+   "sobran": 21.7,
+   "voz": "veintidós",
+   "rotulo": "capacidad equivalente",
+   "nota": "Guion v8, línea 5: de cada 100 furgones de capacidad del mapa fijo, sobraron 22 (2.919/3.726 = 0,7834). Es capacidad equivalente, no una flota real."
+  }
  },
  "carga_2am_pct": 85,
  "sim": {

@@ -392,6 +392,23 @@ function pgMapa(id,K0){const ci=pgCiu(id),K=pgInt(K0,PG.KMIN,PG.KMAX,ci.K),key=c
  return PGM[key]={id:ci.id,K,sil:P,real:sil.real,esc:sil.esc,origen,celdas,areas,cen,vec:V,col,ncol:Math.max(...col)+1,nc:NC,cadena:o,pos,lazos,vecinosEnCadena:lazos.filter(Boolean).length,
   vias:sil.g&&sil.g.vias?Object.entries(sil.g.vias).map(([k,v])=>({k,op:v.op,lineas:v.lineas.map(L=>L.map(q=>[q[0]*sil.esc,q[1]*sil.esc]))})):[],
   bbox:[x0,y0,x1,y1],toques:VT,choques:VT.reduce((s,v,i)=>s+v.filter(j=>col[j]===col[i]).length,0)/2}}
+/* v4 (guion v8, «La solución»): la FRANJA DE BORDE de la celda i pegada al vecino j = los tramos del borde de i que tocan a j (su punto medio
+   a menos de 50 m del borde de j), corridos hacia adentro de i por la normal del tramo (ancho f · √área de i; se angosta si el polígono es
+   cóncavo y el borde interior quedaría afuera): un trapecio por tramo. Las calles de esa franja van en un carro
+   aparte, uno por vecino, y ese carro lleva el color del vecino. */
+function pgFranja(M,i,j,f){const A=M.celdas[i],B=M.celdas[j],ce=M.cen[i];if(!A||!B||A.length<3||B.length<3||!ce)return[];f=f||0.18;const W=f*Math.sqrt(Math.abs(pgArea(A)));
+ const dS=(p,a,b)=>{const vx=b[0]-a[0],vy=b[1]-a[1],l=vx*vx+vy*vy||1e-12;let t=((p[0]-a[0])*vx+(p[1]-a[1])*vy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*vx,p[1]-a[1]-t*vy)};
+ const q=[];
+ const dB=p=>{let d=Infinity;for(let h=0;h<B.length&&d>=0.05;h++)d=Math.min(d,dS(p,B[h],B[(h+1)%B.length]));return d};
+ for(let k=0;k<A.length;k++){const a0=A[k],b0=A[(k+1)%A.length],L=Math.hypot(b0[0]-a0[0],b0[1]-a0[1]);if(L<1e-6)continue;
+  /* el tramo puede tocar al vecino solo en parte: se parte en pedazos de ≤ 250 m y se queda con el trecho cuyos extremos tocan a j */
+  const n=Math.max(1,Math.ceil(L/0.25)),P_=s=>[a0[0]+(b0[0]-a0[0])*s/n,a0[1]+(b0[1]-a0[1])*s/n],ok_=[];for(let s=0;s<=n;s++)ok_.push(dB(P_(s))<0.05);
+  let nx=-(b0[1]-a0[1])/L,ny=(b0[0]-a0[0])/L;const m0=[(a0[0]+b0[0])/2,(a0[1]+b0[1])/2],e=Math.min(0.02,W/4);if(!pgDentro(A,m0[0]+nx*e,m0[1]+ny*e)){nx=-nx;ny=-ny}
+  for(let s=0;s<n;s++){if(!(ok_[s]&&ok_[s+1]))continue;let t=s;while(t<n&&ok_[t]&&ok_[t+1])t++;const a=P_(s),b=P_(t);s=t;
+   for(let w=W,k2=0;k2<4;k2++,w/=2){const a2=[a[0]+nx*w,a[1]+ny*w],b2=[b[0]+nx*w,b[1]+ny*w];if(pgDentro(A,(a2[0]+b2[0])/2,(a2[1]+b2[1])/2)){q.push([a,b,b2,a2]);break}}}}
+ return q}
+/* todas las franjas de la celda i: una por vecino que comparte borde, con el color (índice de la paleta) de ese vecino */
+const pgFranjas=(M,i,f)=>(M.vec[i]||[]).map(j=>({i,j,col:M.col[j],q:pgFranja(M,i,j,f)})).filter(x=>x.q.length>0);
 const pgPct=(a,b)=>a/b-1;
 function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.CIU.length-1,0)]),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.SEL.includes(o.pol)?o.pol:"fija",
   cap=pgInt(o.cap,PG.CAPMIN,PG.CAPMAX,PG.CAP0),sim=pgSim(K,cv),cs=sim.cs;
@@ -404,12 +421,15 @@ function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.
  const ref=cs.cadena,ok=cob.cadena>=PG.QP/100-1e-12,sc=ok?score(ref,cap):0;
  const L=PGD.lyu,G0=PGD.generica,E={km2:G0.km2,K:G0.poligonos,area:G0.km2/G0.poligonos,ancho:2*Math.sqrt(G0.km2/G0.poligonos/Math.PI),
   stgo:{km2:PGD.santiago.km2,K:PGD.santiago.poligonos_medio,Kmin:PGD.santiago.poligonos_min,Kmax:PGD.santiago.poligonos_max,area:PGD.area_media_km2,ancho:PGD.ancho_km},
-  lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100,menos:(1-L.cadena/L.fija)*100},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
+  lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100,menos:(1-L.cadena/L.fija)*100,
+   /* v4: en furgones, de cada 100 de capacidad con zona fija: usa 78,3 y sobran 21,7 → 22 */usa:L.cadena/L.fija*100,sobran:Math.round((1-L.cadena/L.fija)*100)},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
  return{city:ci.id,idx:PG.CIU.indexOf(ci.id),ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,menos,tot:K*cs[pol],totLibre:K*cs.libre,
-  dia,cob,ref,ok,you:cap,score:sc,valid:true,E,dias:PG.DIAS,q:PG.QP,media:PG.MEDIA}}
+  dia,cob,ref,ok,you:cap,score:sc,valid:true,E,dias:PG.DIAS,q:PG.QP,media:PG.MEDIA,
+  /* v4 (guion v8): el pago en furgones de capacidad equivalente: de cada 100 con zona fija, con cadena sobran round(100 · menos) (mismo redondeo que el «−X %») */
+  furg:{de:100,sobran:Math.round(menos*100),usa:100-Math.round(menos*100)}}}
 /* ejemplo del reel: capacidad 300, hoy 340, vecino 260 */
 function pgEjemplo(c,a,b){c=c||PGD.ejemplo.capacidad;a=a||PGD.ejemplo.hoy;b=b||PGD.ejemplo.vecino;const pasa=Math.min(Math.max(0,a-c),Math.max(0,c-b));return{c,a,b,sobra:Math.max(0,a-c),espacio:Math.max(0,c-b),pasa,fijaFalta:Math.max(0,a-c),cadenaFalta:Math.max(0,a-c-pasa)}}
-return{poligonos,PG,PGD,PGEO,PGPAL,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
+return{poligonos,PG,PGD,PGEO,PGPAL,pgFranja,pgFranjas,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
 })();
 /* </core> */
 if(typeof module!=="undefined")module.exports=EC;
