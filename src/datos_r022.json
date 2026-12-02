@@ -1,23 +1,180 @@
 {
- "_que": "Reel 22 · Polígonos de reparto: TODAS las cifras del laboratorio ?reel=22. El build las inyecta en el núcleo (EC.PGD) y las pruebas (tests/poligonos.js) las leen de aquí y las comparan con el guion.",
- "guion": "fabrica/R022/236_GUION_v5_2026-12-02.md",
- "santiago": {"km2": 1147, "voz": "mil ciento cincuenta", "poligonos_min": 30, "poligonos_max": 40, "poligonos_medio": 35, "ancho_min_km": 6, "ancho_max_km": 7, "fuente_km2": "demographia2025", "fuente_poligonos": "dato de terreno"},
+ "_que": "Reel 22 · Polígonos de reparto: TODAS las cifras del laboratorio ?reel=22. El build las inyecta en el núcleo (EC.PGD) y las pruebas (tests/poligonos.js) las leen de aquí y las comparan con el guion. v2 (reel v6): la ciudad por defecto es la «Ciudad de ejemplo» de 1.000 km² con 30 polígonos; las 6 capitales quedan como opciones (orden por área) y en la vista 2×3.",
+ "guion": "fabrica/R022/237_GUION_v6_2026-12-02.md",
+ "orden_reel": "oficina/ordenes/ORDEN_R022_v6_ciudad_generica_y_paleta_0212.md",
+ "generica": {
+  "id": "generica",
+  "km2": 1000,
+  "voz": "mil kilómetros cuadrados",
+  "poligonos": 30,
+  "voz_poligonos": "unos treinta",
+  "area_km2": 33.3,
+  "ancho_km": 6.51,
+  "ancho_min_km": 6,
+  "ancho_max_km": 7,
+  "nota": "Ciudad de ejemplo del reel v6 (sintética, sin nombre): 1.000 km² ÷ 30 ≈ 33 km² por polígono; el tamaño del polígono viene del dato de terreno de un operador grande (30–40 polígonos en ~1.150 km²)."
+ },
+ "santiago": {
+  "km2": 1147,
+  "voz": "mil ciento cincuenta",
+  "poligonos_min": 30,
+  "poligonos_max": 40,
+  "poligonos_medio": 35,
+  "ancho_min_km": 6,
+  "ancho_max_km": 7,
+  "fuente_km2": "demographia2025",
+  "fuente_poligonos": "dato de terreno"
+ },
  "area_media_km2": 32.8,
  "ancho_km": 6.46,
  "ciudades": [
-  {"id": "santiago", "es": "Santiago", "en": "Santiago", "km2": 1147, "K": 35, "rango": [30, 40], "voz": "treinta o cuarenta"},
-  {"id": "bogota", "es": "Bogotá", "en": "Bogotá", "km2": 562, "K": 17, "rango": [15, 20], "voz": "diecisiete"},
-  {"id": "lima", "es": "Lima", "en": "Lima", "km2": 891, "K": 27, "rango": [23, 31], "voz": "veintisiete"},
-  {"id": "madrid", "es": "Madrid", "en": "Madrid", "km2": 1365, "K": 42, "rango": [36, 48], "voz": "cuarenta y dos"},
-  {"id": "cdmx", "es": "Ciudad de México", "en": "Mexico City", "km2": 2530, "K": 77, "rango": [66, 88], "voz": "setenta y siete"},
-  {"id": "baires", "es": "Buenos Aires", "en": "Buenos Aires", "km2": 3437, "K": 105, "rango": [90, 120], "voz": "más de cien"}
+  {
+   "id": "generica",
+   "es": "Ciudad de ejemplo",
+   "en": "Example city",
+   "km2": 1000,
+   "K": 30,
+   "rango": [
+    26,
+    35
+   ],
+   "voz": "unos treinta",
+   "generica": true
+  },
+  {
+   "id": "bogota",
+   "es": "Bogotá",
+   "en": "Bogotá",
+   "km2": 562,
+   "K": 17,
+   "rango": [
+    15,
+    20
+   ],
+   "voz": "diecisiete"
+  },
+  {
+   "id": "lima",
+   "es": "Lima",
+   "en": "Lima",
+   "km2": 891,
+   "K": 27,
+   "rango": [
+    23,
+    31
+   ],
+   "voz": "veintisiete"
+  },
+  {
+   "id": "santiago",
+   "es": "Santiago",
+   "en": "Santiago",
+   "km2": 1147,
+   "K": 35,
+   "rango": [
+    30,
+    40
+   ],
+   "voz": "treinta o cuarenta"
+  },
+  {
+   "id": "madrid",
+   "es": "Madrid",
+   "en": "Madrid",
+   "km2": 1365,
+   "K": 42,
+   "rango": [
+    36,
+    48
+   ],
+   "voz": "cuarenta y dos"
+  },
+  {
+   "id": "cdmx",
+   "es": "Ciudad de México",
+   "en": "Mexico City",
+   "km2": 2530,
+   "K": 77,
+   "rango": [
+    66,
+    88
+   ],
+   "voz": "setenta y siete"
+  },
+  {
+   "id": "baires",
+   "es": "Buenos Aires",
+   "en": "Buenos Aires",
+   "km2": 3437,
+   "K": 105,
+   "rango": [
+    90,
+    120
+   ],
+   "voz": "más de cien"
+  }
  ],
- "ejemplo": {"capacidad": 300, "hoy": 340, "vecino": 260, "nota": "ilustrativo"},
- "lyu": {"fija": 3726, "cadena": 2919, "libre": 2739, "fija_pct": 36.04, "cadena_pct": 6.57, "fija_vs_cadena_pct": 27.6, "distritos": 28, "objetivo_pct": 98, "pais": "Singapur",
-  "cita": "Lyu, Cheung, Chou, Teo, Zheng y Zhong (2019), Management Science 65(11):5091–5109, tabla 2", "doi": "10.1287/mnsc.2018.3169"},
+ "grilla": {
+  "orden": [
+   "santiago",
+   "bogota",
+   "lima",
+   "madrid",
+   "cdmx",
+   "baires"
+  ],
+  "n": {
+   "santiago": "30–40",
+   "bogota": "≈17",
+   "lima": "≈27",
+   "madrid": "≈42",
+   "cdmx": "≈77",
+   "baires": "≈105"
+  },
+  "rotulo": "KM² DEMOGRAPHIA 2025 · POLÍGONOS: ESTIMACIÓN PROPIA, ≈33 KM² C/U · © OPENSTREETMAP"
+ },
+ "ejemplo": {
+  "capacidad": 300,
+  "hoy": 340,
+  "vecino": 260,
+  "nota": "ilustrativo"
+ },
+ "lyu": {
+  "fija": 3726,
+  "cadena": 2919,
+  "libre": 2739,
+  "fija_pct": 36.04,
+  "cadena_pct": 6.57,
+  "fija_vs_cadena_pct": 27.6,
+  "distritos": 28,
+  "objetivo_pct": 98,
+  "pais": "Singapur",
+  "cita": "Lyu, Cheung, Chou, Teo, Zheng y Zhong (2019), Management Science 65(11):5091–5109, tabla 2",
+  "doi": "10.1287/mnsc.2018.3169"
+ },
  "carga_2am_pct": 85,
- "sim": {"media": 300, "cv_pct": 15, "dias": 500, "semilla": 22, "cobertura_pct": 98, "semana": [1, 1, 1, 1, 1, 1],
-  "K_min": 5, "K_max": 150, "cv_min": 0, "cv_max": 40, "cap_min": 200, "cap_max": 600, "cap0": 340,
-  "nota": "Motor de demanda de insumos/poligonos/sim_poligonos.py (paradas por polígono = Poisson(media · semana · max(0, Normal(1, cv)))), con semana pareja y un generador portátil (mulberry32) para que Python y JS den lo mismo con la misma semilla. SUPUESTOS ilustrativos: no son datos de terreno."},
+ "sim": {
+  "media": 300,
+  "cv_pct": 15,
+  "dias": 500,
+  "semilla": 22,
+  "cobertura_pct": 98,
+  "semana": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "K_min": 5,
+  "K_max": 150,
+  "cv_min": 0,
+  "cv_max": 40,
+  "cap_min": 200,
+  "cap_max": 600,
+  "cap0": 340,
+  "nota": "Motor de demanda de insumos/poligonos/sim_poligonos.py (paradas por polígono = Poisson(media · semana · max(0, Normal(1, cv)))), con semana pareja y un generador portátil (mulberry32) para que Python y JS den lo mismo con la misma semilla. SUPUESTOS ilustrativos: no son datos de terreno."
+ },
  "bhh_k": 0.765
 }

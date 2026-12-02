@@ -234,7 +234,7 @@ body.in-app{overflow:hidden;height:100dvh}
 
 .labels{position:absolute;inset:0;pointer-events:none;z-index:2}
 .lbl{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:#0F1729e0;border-radius:999px;padding:3px 10px;font:700 12.5px var(--f-b)}
-.lbl .r{color:var(--coral)}.lbl.c{font:600 11px var(--f-b);padding:2px 7px}.lbl.hid{visibility:hidden}.lbl .y{color:var(--yellow)}.lbl .g{color:var(--green)}
+.lbl .r{color:var(--coral)}.lbl.c{font:600 11px var(--f-b);padding:2px 7px}.lbl.hid{visibility:hidden}.lbl .y{color:var(--yellow)}.lbl .w{color:#F2F4F8;text-shadow:0 1px 2px rgba(5,6,12,.55),0 2px 6px rgba(5,6,12,.55)}.lbl .g{color:var(--green)}
 .caption{position:absolute;left:16px;right:16px;bottom:calc(160px + env(safe-area-inset-bottom,0px));z-index:3;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
 .caption.on{opacity:1;transform:none}
 .caption>span{display:inline;font:600 clamp(14.5px,3.9vw,17px)/1.55 var(--f-b);color:#fff;background:#0F1729c8;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:3px 10px;border-radius:10px}
@@ -260,6 +260,11 @@ body.in-app{overflow:hidden;height:100dvh}
 /* ---------- prepare → ▶ simulate → result: one calm panel ---------- */
 .game .panel{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:28px;background:rgba(15,23,41,.82);border:1px solid var(--gb);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px -20px #000;max-width:520px;margin:0 auto}
 .game .panel{max-height:calc(100dvh - 92px - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain}
+/* «alto» (reel 22): en el teléfono el mapa va arriba, a todo el ancho y con el 62 % del alto; el panel va debajo y la página se desliza.
+   Así el panel nunca tapa el mapa. En escritorio y en el teléfono acostado, igual que los demás laboratorios */
+@media (max-width:959px) and (min-height:561px){.game.alto{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}.game.alto .stage{position:relative;inset:auto;height:62vh;height:62svh;min-height:300px}
+ .game.alto .panel{position:relative;left:auto;right:auto;bottom:auto;margin:10px 12px calc(14px + env(safe-area-inset-bottom,0px));max-height:none;overflow:visible}}
+.rl .pg1{font:800 clamp(17px,4.6vw,21px)/1.25 var(--f-d);color:var(--ink)}.rl .pg1 b{color:var(--yellow)}.rl small{font-size:12.5px;color:var(--muted)}
 @media (min-width:960px){.game .panel{left:auto;right:28px;bottom:28px;width:400px}}
 @media (orientation:landscape) and (max-height:560px){.game .panel{left:auto;right:12px;width:min(46vw,400px);bottom:10px;gap:8px;padding:12px}}
 .sit{margin:0;font:500 14px/1.4 var(--f-b);color:var(--muted);text-align:center}
