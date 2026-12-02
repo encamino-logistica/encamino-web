@@ -18,7 +18,7 @@ const vigila=p=>{const e=[];const fuente=u=>/fonts\.(googleapis|gstatic)\.com/.t
  if(!DPUB_RAMA)ok("Sin publicar en la rama: DPUB=false y no destacado (DESTACADO sigue en \"fedex\")",DEST==="fedex",DEST);
 
  /* 1 · sin publicar (DPUB=false, forzado si la rama ya la encendió) */
- {const ctx=await b.newContext(VIEW);await ctx.route("**/index.html*",async r=>{const x=await r.fetch();await r.fulfill({response:x,body:(await x.text()).replace("const DPUB=true;","const DPUB=false;").replace('const DESTACADO="crossdock";','const DESTACADO="fedex";')})});const p=await ctx.newPage();await env(p);const errs=vigila(p);
+ {const ctx=await b.newContext(VIEW);await ctx.route("**/index.html*",async r=>{const x=await r.fetch();await r.fulfill({response:x,body:(await x.text()).replace("const DPUB=true;","const DPUB=false;").replace("const PPUB=true;","const PPUB=false;").replace(/const DESTACADO="(crossdock|poligonos)";/,'const DESTACADO="fedex";')/* sin el 21 tampoco está el 22 */})});const p=await ctx.newPage();await env(p);const errs=vigila(p);
   await p.goto(U);await p.waitForTimeout(2500);const home=await p.evaluate(()=>document.body.innerText);
   await p.goto(U+"?reel=21");await p.waitForTimeout(2000);const h21=await p.evaluate(()=>location.hash);
   await p.evaluate(()=>{location.hash="biblioteca"});await p.waitForTimeout(900);
@@ -160,10 +160,10 @@ const vigila=p=>{const e=[];const fuente=u=>/fonts\.(googleapis|gstatic)\.com/.t
   await q.evaluate(()=>ECAPP.openSheet("crossdock","reels"));await q.waitForTimeout(600);
   {const lst=await q.evaluate(()=>[...document.querySelectorAll("#sheet-body .mrow")].map(e=>e.textContent.replace(/\s+/g," ").trim()));const R21=/^#21 ?Una sola compra, tres furgones/;
   if(DEST==="crossdock")ok("Publicado y destacado (DESTACADO=\"crossdock\"): el reel 21 sale primero en «Cambiar de reel»",R21.test(lst[0]||""),lst.slice(0,2));
-  else ok("Publicado sin destacar: el destacado sigue primero y el reel 21 sale segundo en «Cambiar de reel»",/^#20/.test(lst[0]||"")&&R21.test(lst[1]||""),lst.slice(0,2))}
+  else ok(`Publicado sin destacar: el destacado (${DEST}) sigue primero y el reel 21 sale segundo en «Cambiar de reel»`,(DEST==="poligonos"?/^#22/:/^#20/).test(lst[0]||"")&&R21.test(lst[1]||""),lst.slice(0,2))}
   await q.evaluate(()=>ECAPP.closeSheet());await q.waitForTimeout(300);
   await q.evaluate(()=>{location.hash="biblioteca"});await q.waitForTimeout(900);
-  {const ti=await q.textContent("#libintro");ok("Publicado: la biblioteca pasa de 52 a 56 fuentes, de dieciocho reels",/Cincuenta y seis fuentes de dieciocho reels/.test(ti),ti.slice(0,48))}
+  {const ti=await q.textContent("#libintro"),PG=await q.evaluate(()=>!!ECAPP.dev.PUBLICADO.poligonos);ok(PG?"Publicado: la biblioteca pasa de 52 a 56 fuentes, de dieciocho reels (60 de diecinueve con polígonos publicado)":"Publicado: la biblioteca pasa de 52 a 56 fuentes, de dieciocho reels",(PG?/Sesenta fuentes de diecinueve reels/:/Cincuenta y seis fuentes de dieciocho reels/).test(ti),ti.slice(0,48))}
   ok("Publicado: la biblioteca trae Beardwood, Halton y Hammersley, Daganzo, McLeod y otros y el cálculo propio",await q.evaluate(()=>["bhh1959","daganzo1984","mcleod2020","encamino_r021"].every(id=>!!document.querySelector(`#v-biblioteca [data-book="${id}"]`))));
   await q.evaluate(()=>ECAPP.openBook("mcleod2020"));await q.waitForTimeout(600);
   {const bk=await q.evaluate(()=>{const pg=document.querySelector(".bk-page");return{stat:!!pg.querySelector(".bigstat"),story:!!pg.querySelector(".pstory"),link:pg.querySelector(".plink")&&pg.querySelector(".plink").href,t:pg.textContent}});
