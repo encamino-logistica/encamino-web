@@ -17,7 +17,7 @@
   "cita": "Lyu, Cheung, Chou, Teo, Zheng y Zhong (2019), Management Science 65(11):5091–5109, tabla 2", "doi": "10.1287/mnsc.2018.3169"},
  "carga_2am_pct": 85,
  "sim": {"media": 300, "cv_pct": 15, "dias": 500, "semilla": 22, "cobertura_pct": 98, "semana": [1, 1, 1, 1, 1, 1],
-  "K_min": 5, "K_max": 150, "cv_min": 0, "cv_max": 40, "cap_min": 200, "cap_max": 600,
+  "K_min": 5, "K_max": 150, "cv_min": 0, "cv_max": 40, "cap_min": 200, "cap_max": 600, "cap0": 340,
   "nota": "Motor de demanda de insumos/poligonos/sim_poligonos.py (paradas por polígono = Poisson(media · semana · max(0, Normal(1, cv)))), con semana pareja y un generador portátil (mulberry32) para que Python y JS den lo mismo con la misma semilla. SUPUESTOS ilustrativos: no son datos de terreno."},
  "bhh_k": 0.765
 }

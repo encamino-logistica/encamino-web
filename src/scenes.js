@@ -717,6 +717,75 @@ function sceneFedex(st){const MAP=EC.FXMAP,ASP=MAP.asp,MW=30,MD=MW*ASP,W=MW+1.6,
  S.ff=st2=>S.apply(st2);
  build();at();return S}
 
+/* ---------------- POLÍGONOS DE REPARTO · ¿mapa fijo o cadena? (reel 22) ----------------
+   El mapa de la ciudad (silueta de OpenStreetMap escalada a sus km² de Demographia; círculo con el área si la silueta está pendiente)
+   partido en sus polígonos con la paleta de alto contraste de R022, sin dos vecinos del mismo color. Un día simulado (el más exigente que
+   la cadena cubre con su capacidad del 98 %), con TU capacidad por polígono: cada polígono levanta una columna con sus paradas y una
+   tapa con el tope. Zona fija: los que revientan se ponen rojos. Cadena: los carros de borde pasan al siguiente de la vuelta, en
+   cascada (1 → 2 → 3). Sin fronteras: el mapa se borra y todo se reparte. */
+const PGCOL=[0xD8DB52,0xE187D1,0x006CDF,0xCC7E00,0x48007E,0x5A2E07],PGCSS=["#D8DB52","#E187D1","#006CDF","#CC7E00","#48007E","#5A2E07"];
+function scenePoligonos(st){const MW=30,W=MW+4,D=MW+6;const{scene,g}=diorama(W,D,0x24314F);
+ /* en pantallas anchas el panel de resultado flota a la derecha (~420 px): el encuadre reserva ese ancho, como en el crossdock */
+ const ANCHO=typeof innerWidth==="number"&&innerWidth>=960,ext=ANCHO?(W-2)*Math.min(0.6,440/Math.max(1,innerWidth-440)):0;
+ const S=mkS(scene,new THREE.Box3(new THREE.Vector3(-W/2+1,0,-D/2+0.5),new THREE.Vector3(W/2-1+ext,3.2,D/2-0.5)),{root:g,az:0,azP:0,el:1.05});
+ const KM=EC.PG.KMAX,Y0=0.32,HMAX=3.4;
+ const colM=PGCOL.map(c=>{const m=new THREE.MeshLambertMaterial({color:c});m.userData.own=true;return m}),rojoM=new THREE.MeshLambertMaterial({color:P.red});rojoM.userData.own=true;
+ const libreM=new THREE.MeshLambertMaterial({color:0x7E8BB5});libreM.userData.own=true;const baseM=new THREE.MeshLambertMaterial({color:0x151D33});baseM.userData.own=true;
+ const col=inst(g,rboxG(1,1,1,0.12),new THREE.MeshLambertMaterial({color:0xffffff}),KM);col.material.userData.own=true;
+ const tapa=inst(g,rboxG(1,0.06,1,0.02),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85}),KM,false);tapa.material.userData.own=true;
+ const fl=inst(g,rboxG(1,0.09,0.2,0.04),new THREE.MeshBasicMaterial({color:P.yellow}),KM,false);fl.material.userData.own=true;
+ const pk=inst(g,rboxG(0.34,0.26,0.34,0.05),new THREE.MeshLambertMaterial({color:P.carton||0xD9B07A}),KM,false);pk.material.userData.own=true;
+ let cur=Object.assign({},st),r=null,M=null,ms=0,u0=0,XZ=null,polys=[],base=null,cw=1,mapKey="";const dur=7000;
+ const clear=()=>{polys.forEach(m=>{g.remove(m);m.geometry.dispose()});polys=[];if(base){g.remove(base);base.geometry.dispose();base=null}};
+ const shp=pts=>new THREE.Shape(pts.map(q=>{const[x,z]=XZ(q);return new THREE.Vector2(x,-z)}));
+ function mapa(){M=EC.pgMapa(r.city,r.K);const key=M.id+"|"+M.K;if(key===mapKey)return;mapKey=key;clear();
+  const[x0,y0,x1,y1]=M.bbox,cx=(x0+x1)/2,cy=(y0+y1)/2,sc=MW/Math.max(x1-x0,y1-y0);XZ=q=>[(q[0]-cx)*sc,-(q[1]-cy)*sc];cw=Math.sqrt(r.km2/M.K)*sc;
+  base=new THREE.Mesh(new THREE.ExtrudeGeometry(shp(M.sil),{depth:0.16,bevelEnabled:false}),baseM);base.rotation.x=-Math.PI/2;base.receiveShadow=true;g.add(base);
+  M.celdas.forEach((c,i)=>{if(c.length<3){polys.push(new THREE.Mesh());return}const ce=M.cen[i],enc=c.map(q=>[ce[0]+(q[0]-ce[0])*0.94,ce[1]+(q[1]-ce[1])*0.94]);
+   const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shp(enc),{depth:Y0-0.16,bevelEnabled:false}),colM[M.col[i]%PGCOL.length]);m.rotation.x=-Math.PI/2;m.position.y=0.16;m.receiveShadow=true;g.add(m);polys.push(m)})}
+ function build(){r=EC.poligonos(cur);mapa()}
+ const hOf=q=>HMAX*Math.min(1.5,q/Math.max(1,r.cap))/1.5;
+ /* posición de un polígono (índice de celda) y de su lugar en la cadena */
+ const P2=i=>XZ(M.cen[i]),zona=z=>M.cadena[z];
+ function rotulos(u,fin){const L=[],top=-MW/2-1.6,mod={fija:T("ZONA FIJA","FIXED ZONE"),cadena:T("CADENA","CHAIN"),libre:T("SIN FRONTERAS","NO BORDERS")}[r.pol];
+  L.push({x:0,y:0.4,z:top,p:0,html:`<div style="text-align:center;line-height:1.2"><span style="font-size:15px;font-weight:800">${tx(r.ciudad).toUpperCase()} · <span class="y">${mod}</span></span><br><span style="font-size:12px;font-weight:600">${r.K} ${T("polígonos","polygons")} · ${T("capacidad","capacity")} ${nf(r.cap)} ${T("por polígono","per polygon")}</span></div>`});
+  L.push({x:0,y:0.2,z:MW/2+1.6,p:1,html:`<span style="opacity:.85;font-size:11.5px">${T("simulación del laboratorio · polígonos ilustrativos","lab simulation · illustrative polygons")}${M.real?"":" · "+T("silueta pendiente: círculo con el área","outline pending: circle with the area")}</span>`});
+  if(!fin)return L;const dd=r.dia;
+  if(r.pol==="fija"){dd.x.map((q,z)=>[q-r.cap,z]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,8).forEach(([o,z],k)=>{const[x,zz]=P2(zona(z));L.push({x,y:Y0+hOf(dd.x[z])+0.5,z:zz,p:2+k,cls:"c",html:`<span class="r">+${nf(o)}</span>`})})}
+  else if(r.pol==="cadena"){const t=dd.cadena.t,K=r.K;
+   /* la cascada más larga: 1 → 2 → 3 */let best=[0,0],i0=-1;for(let s=0;s<2*K;s++){const z=s%K;if(t[z]>0){if(i0<0)i0=s;if(s-i0+1>best[1]-best[0])best=[i0,s+1]}else i0=-1}
+   const run=[];for(let s=best[0];s<Math.min(best[1],best[0]+K)&&run.length<5;s++)run.push(s%K);run.forEach((z,k)=>{const[x,zz]=P2(zona(z));L.push({x,y:Y0+hOf(dd.cadena.carga[z])+0.5,z:zz,p:2+k,cls:"c",html:`<span class="y">${k+1}${k<run.length-1?" →":""}</span>`})});
+   t.map((q,z)=>[q,z]).filter(a=>a[0]>0&&!run.includes(a[1])).sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([q,z],k)=>{const a=P2(zona(z)),b=P2(zona((z+1)%K));L.push({x:(a[0]+b[0])/2,y:Y0+0.7,z:(a[1]+b[1])/2,p:8+k,cls:"c",html:`<span class="y">${nf(q)} →</span>`})})}
+  return L}
+ function at(){const u=Math.min(1,ms/dur),cr=ease(Math.min(1,u/0.4)),ph=u<0.45?0:ease(Math.min(1,(u-0.45)/0.35)),fin=u>=0.82,K=r.K,dd=r.dia;
+  /* la carga de cada polígono: sube con el día; después la cadena o el reparto la mueven */
+  for(let i=0;i<KM;i++){if(i>=K){setI(col,i,0,-9,0,0.01,0.01,0.01);setI(tapa,i,0,-9,0,0.01,0.01,0.01);setI(fl,i,0,-9,0,0.01,1,1);setI(pk,i,0,-9,0,0.01,0.01,0.01);continue}
+   const ci=zona(i),[x,z]=P2(ci),x0=dd.x[i],fin_=r.pol==="cadena"?dd.cadena.carga[i]:r.pol==="libre"?dd.tot/K:x0,q=(x0+(fin_-x0)*ph)*cr,h=Math.max(0.02,hOf(q)),w=Math.max(0.35,Math.min(1.3,cw*0.22));
+   const rojo=q>r.cap+1e-9&&cr>=1;setI(col,i,x,Y0,z,w,h,w);col.setColorAt(i,_c.setHex(rojo?P.red:0xF4EFE4));
+   setI(tapa,i,x,Y0+hOf(r.cap),z,w*1.6,1,w*1.6);tapa.setColorAt(i,_c.setHex(rojo?P.red:0xFFFFFF));
+   /* el carro de borde que pasa al siguiente de la vuelta */
+   const tt=r.pol==="cadena"?dd.cadena.t[i]:0;if(tt>0&&ph>0){const a=P2(ci),b=P2(zona((i+1)%K)),l=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0]),f=Math.min(1,ph*1.15);
+    setI(fl,i,a[0]+(b[0]-a[0])*f/2,Y0+0.08,a[1]+(b[1]-a[1])*f/2,Math.max(0.01,l*f),1,Math.min(2.4,0.6+tt/60),ang);setI(pk,i,a[0]+(b[0]-a[0])*ph,Y0+0.2,a[1]+(b[1]-a[1])*ph,1,1,1)}
+   else{setI(fl,i,0,-9,0,0.01,1,1);setI(pk,i,0,-9,0,0.01,0.01,0.01)}
+   const pm=polys[ci];if(pm&&pm.isMesh){pm.material=r.pol==="libre"&&ph>0.5?libreM:(r.pol==="fija"&&rojo?rojoM:colM[M.col[ci]%PGCOL.length])}}
+  [col,tapa,fl,pk].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true});
+  S.labels=rotulos(u,fin);
+  const tot=Math.round(dd.tot*cr);S.clock=T(`${nf(tot)} paradas del día`,`${nf(tot)} stops in the day`);
+  S.cap=!fin?(u<0.45?T(`Llegan las paradas del día: ${nf(dd.tot)} en ${r.K} polígonos (de ${nf(dd.minX)} a ${nf(dd.maxX)}). La tapa blanca es tu capacidad: ${nf(r.cap)}.`,`The day's stops arrive: ${nf(dd.tot)} in ${r.K} polygons (from ${nf(dd.minX)} to ${nf(dd.maxX)}). The white lid is your capacity: ${nf(r.cap)}.`)
+    :r.pol==="fija"?T("El mapa no se mueve: lo que pasa la tapa se queda sin furgón.","The map doesn't move: whatever goes over the lid has no van.")
+    :r.pol==="cadena"?T("Al cierre, cada polígono que no da abasto pasa un carro de borde al siguiente de la vuelta; si ese se llena, pasa uno de los suyos.","At closing, each polygon that can't cope hands a border cart to the next one round the loop; if that one fills up, it hands on one of its own.")
+    :T("Sin fronteras: las paradas del día se reparten entre todos los furgones.","No borders: the day's stops are spread across all the vans."))
+   :r.pol==="fija"?(dd.fija.rojos?T(`${B_(pl(dd.fija.rojos,"polígono revienta","polígonos revientan"))}: ${B_(nf(dd.fija.sinAtender)+" paradas")} sin furgón (o con un apoyo).`,`${B_(dd.fija.rojos+(dd.fija.rojos===1?" polygon bursts":" polygons burst"))}: ${B_(nf(dd.fija.sinAtender)+" stops")} with no van (or with a support van).`):T(`Con ${nf(r.cap)} por polígono, este día ningún polígono revienta.`,`With ${nf(r.cap)} per polygon, no polygon bursts on this day.`))
+   :r.pol==="cadena"?T(`${B_(pl(dd.cadena.t.filter(v=>v>0).length,"borde pasa","bordes pasan"))} al vecino (${nf(dd.cadena.movidas)} paradas): ${B_(nf(dd.cadena.sinAtender)+" sin atender")}.`,`${B_(dd.cadena.t.filter(v=>v>0).length+(dd.cadena.t.filter(v=>v>0).length===1?" border goes":" borders go"))} to the neighbour (${nf(dd.cadena.movidas)} stops): ${B_(nf(dd.cadena.sinAtender)+" left over")}.`)
+   :T(`Todo junto: ${nf(dd.tot)} paradas para ${nf(r.K*r.cap)} de capacidad: ${B_(nf(dd.libre.sinAtender)+" sin atender")}.`,`All pooled: ${nf(dd.tot)} stops for ${nf(r.K*r.cap)} of capacity: ${B_(nf(dd.libre.sinAtender)+" left over")}.`);
+  return true}
+ S.info=()=>null;S.declutter=true;
+ S.apply=st2=>{cur=Object.assign({},st2);build();ms=0;at()};/* antes de ▶ solo el mapa y la tapa de capacidad: el día (rojos, cadena) se ve al simular */
+ S.prewarm=()=>{build();ms=0;at()};S.startRun=()=>{build();ms=0;S.done=false;S.obs=null};S.progress=()=>ms/dur;
+ S.tick=(dt,sp_)=>{ms+=dt*1000*sp_;if(ms>=dur){ms=dur;S.done=true}return at()};
+ S.ff=st2=>S.apply(st2);
+ build();at();return S}
+
 /* ---------------- CROSSDOCK · una sola compra, tres furgones (reel 21) ----------------
    Dos barrios iguales lado a lado: ANTES (cada origen con su furgón y su color) y CON CROSSDOCK (una sola ruta dorada por todas las
    paradas). Las rutas son las del modelo (vecino más cercano + 2-opt); con ▶ se dibujan y los furgones las recorren a la par.

@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PW||"playwright");
 const fs=require("fs"),path=require("path");
 const serve=require("./serve.js"),env=require("./env.js"),filaSweep=require("./fila_sweep.js");
 const OUT=path.resolve(__dirname,"../capturas");fs.mkdirSync(OUT,{recursive:true});
-for(const f of fs.readdirSync(OUT))fs.unlinkSync(path.join(OUT,f));
+for(const f of fs.readdirSync(OUT))if(!fs.statSync(path.join(OUT,f)).isDirectory())fs.unlinkSync(path.join(OUT,f));/* las subcarpetas (capturas/r022) se conservan */
 const IG="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0.0.0 (iPhone14,5; iOS 17_5; es_CL; es; scale=3.00; 1170x2532)";
 const checks=[];
 function ok(name,cond,got){checks.push({name,pass:!!cond,got});console.log((cond?"PASS ":"FAIL ")+name+(got!==undefined?"  → "+JSON.stringify(got):""))}

@@ -295,7 +295,7 @@ let PGD="@@DATOS_R022@@",PGEO="@@GEO_R022@@";
 if(typeof PGD==="string"&&typeof require==="function"){PGD=require("./datos_r022.json");PGEO=require("./geo_r022.json")}
 const PGS0=PGD.sim;
 const PG={MODOS:["fija","cadena","libre"],CIU:PGD.ciudades.map(c=>c.id),KMIN:PGS0.K_min,KMAX:PGS0.K_max,CVMIN:PGS0.cv_min,CVMAX:PGS0.cv_max,CV0:PGS0.cv_pct,
- CAPMIN:PGS0.cap_min,CAPMAX:PGS0.cap_max,CAP0:PGD.ejemplo.capacidad,MEDIA:PGS0.media,DIAS:PGS0.dias,SEM:PGS0.semana,QP:PGS0.cobertura_pct,SEED:PGS0.semilla,BHK:PGD.bhh_k};
+ CAPMIN:PGS0.cap_min,CAPMAX:PGS0.cap_max,CAP0:PGS0.cap0,MEDIA:PGS0.media,DIAS:PGS0.dias,SEM:PGS0.semana,QP:PGS0.cobertura_pct,SEED:PGS0.semilla,BHK:PGD.bhh_k};
 const pgCiu=id=>PGD.ciudades.find(c=>c.id===id)||PGD.ciudades[0];
 const pgInt=(v,a,b,d)=>{if(v===null||v===undefined||v==="")return d;v=Math.round(+v);return isFinite(v)?Math.max(a,Math.min(b,v)):d};
 /* normal (Box–Muller, dos uniformes por llamada) y Poisson (Knuth bajo 30; PTRS de Hörmann 1993 desde 30) con la misma serie que Python */
@@ -334,7 +334,7 @@ function pgCen(P){let A=0,cx=0,cy=0;for(let i=0;i<P.length;i++){const a=P[i],b=P
 function pgDentro(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
 function pgSil(id){const ci=pgCiu(id),g=PGEO&&PGEO.ciudades&&PGEO.ciudades[ci.id];
  if(g&&g.silueta&&g.silueta.length>2){const s=Math.sqrt(ci.km2/Math.abs(pgArea(g.silueta)));return{pts:g.silueta.map(q=>[q[0]*s,q[1]*s]),real:true,esc:s}}
- const R=Math.sqrt(ci.km2/Math.PI),pts=[];for(let i=0;i<72;i++){const a=2*Math.PI*i/72;pts.push([R*Math.cos(a),R*Math.sin(a)])}return{pts,real:false,esc:1}}
+ const R=Math.sqrt(ci.km2/(36*Math.sin(2*Math.PI/72))),pts=[];for(let i=0;i<72;i++){const a=2*Math.PI*i/72;pts.push([R*Math.cos(a),R*Math.sin(a)])}return{pts,real:false,esc:1}}
 function pgClip(P,a,b,c,tag){const o=[],n=P.length;for(let i=0;i<n;i++){const p=P[i],q=P[(i+1)%n],fp=a*p[0]+b*p[1]-c,fq=a*q[0]+b*q[1]-c;
   if(fp<=0){o.push(p);if(fq>0){const s=fp/(fp-fq);o.push([p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,tag])}}
   else if(fq<=0){const s=fp/(fp-fq);o.push([p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,p[2]])}}return o}
@@ -365,7 +365,7 @@ function pgMapa(id,K0){const ci=pgCiu(id),K=pgInt(K0,PG.KMIN,PG.KMAX,ci.K),key=c
  return PGM[key]={id:ci.id,K,sil:P,real:sil.real,esc:sil.esc,celdas,areas,cen,vec:V,col,ncol:Math.max(...col)+1,cadena:o,pos,lazos,vecinosEnCadena:lazos.filter(Boolean).length,
   bbox:[x0,y0,x1,y1],choques:V.reduce((s,v,i)=>s+v.filter(j=>col[j]===col[i]).length,0)/2}}
 const pgPct=(a,b)=>a/b-1;
-function poligonos(o){const ci=pgCiu(o.city),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.MODOS.includes(o.pol)?o.pol:"fija",
+function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.CIU.length-1,0)]),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),cv=pgInt(o.cv,PG.CVMIN,PG.CVMAX,PG.CV0),pol=PG.MODOS.includes(o.pol)?o.pol:"fija",
   cap=pgInt(o.cap,PG.CAPMIN,PG.CAPMAX,PG.CAP0),sim=pgSim(K,cv),cs=sim.cs;
  const extra={fija:pgPct(cs.fija,cs.libre),cadena:pgPct(cs.cadena,cs.libre),libre:0},fijaVsCadena=pgPct(cs.fija,cs.cadena);
  const apol=ci.km2/K,ancho=2*Math.sqrt(apol/Math.PI),porParada=PG.BHK*Math.sqrt(apol/PG.MEDIA);
@@ -376,7 +376,7 @@ function poligonos(o){const ci=pgCiu(o.city),K=pgInt(o.K,PG.KMIN,PG.KMAX,ci.K),c
  const ref=cs.cadena,ok=cob.cadena>=PG.QP/100-1e-12,sc=ok?score(ref,cap):0;
  const L=PGD.lyu,E={km2:PGD.santiago.km2,K:PGD.santiago.poligonos_medio,Kmin:PGD.santiago.poligonos_min,Kmax:PGD.santiago.poligonos_max,area:PGD.area_media_km2,ancho:PGD.ancho_km,
   lyu:{fija:L.fija,cadena:L.cadena,libre:L.libre,fijaPct:(L.fija/L.libre-1)*100,cadenaPct:(L.cadena/L.libre-1)*100,fvc:(L.fija/L.cadena-1)*100},ej:PGD.ejemplo,dos:PGD.carga_2am_pct};
- return{city:ci.id,ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,tot:K*cs[pol],totLibre:K*cs.libre,
+ return{city:ci.id,idx:PG.CIU.indexOf(ci.id),ciudad:ci,K,K0:ci.K,rango:ci.rango,cv,pol,cap,km2:ci.km2,apol,ancho,porParada,dens:PG.MEDIA/apol,cs,extra,fijaVsCadena,tot:K*cs[pol],totLibre:K*cs.libre,
   dia,cob,ref,ok,you:cap,score:sc,valid:true,E,dias:PG.DIAS,q:PG.QP,media:PG.MEDIA}}
 /* ejemplo del reel: capacidad 300, hoy 340, vecino 260 */
 function pgEjemplo(c,a,b){c=c||PGD.ejemplo.capacidad;a=a||PGD.ejemplo.hoy;b=b||PGD.ejemplo.vecino;const pasa=Math.min(Math.max(0,a-c),Math.max(0,c-b));return{c,a,b,sobra:Math.max(0,a-c),espacio:Math.max(0,c-b),pasa,fijaFalta:Math.max(0,a-c),cadenaFalta:Math.max(0,a-c-pasa)}}

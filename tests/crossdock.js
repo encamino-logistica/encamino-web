@@ -14,7 +14,7 @@ const vigila=p=>{const e=[];const fuente=u=>/fonts\.(googleapis|gstatic)\.com/.t
  const VIEW={viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,locale:"es-CL"};const DESK={viewport:{width:1280,height:800},locale:"es-CL"};const U="http://127.0.0.1:8821/index.html";
  const HTML=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
  const DPUB_RAMA=/const DPUB=true;/.test(HTML),DEST=(HTML.match(/const DESTACADO="([a-z]+)";/)||[])[1];
- ok(`Bandera en el index.html de la rama: DPUB=${DPUB_RAMA}, REELNUM crossdock:21, PUBLICADO crossdock:DPUB, DESTACADO="${DEST}"`,/const DPUB=(true|false);/.test(HTML)&&/fedex:20,crossdock:21\}/.test(HTML)&&/fedex:FPUB,crossdock:DPUB\}/.test(HTML));
+ ok(`Bandera en el index.html de la rama: DPUB=${DPUB_RAMA}, REELNUM crossdock:21, PUBLICADO crossdock:DPUB, DESTACADO="${DEST}"`,/const DPUB=(true|false);/.test(HTML)&&/fedex:20,crossdock:21[,}]/.test(HTML)&&/fedex:FPUB,crossdock:DPUB[,}]/.test(HTML));
  if(!DPUB_RAMA)ok("Sin publicar en la rama: DPUB=false y no destacado (DESTACADO sigue en \"fedex\")",DEST==="fedex",DEST);
 
  /* 1 · sin publicar (DPUB=false, forzado si la rama ya la encendió) */
