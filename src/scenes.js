@@ -717,6 +717,119 @@ function sceneFedex(st){const MAP=EC.FXMAP,ASP=MAP.asp,MW=30,MD=MW*ASP,W=MW+1.6,
  S.ff=st2=>S.apply(st2);
  build();at();return S}
 
+/* ---------------- POLÍGONOS DE REPARTO · ¿mapa fijo o cadena? (reel 22) ----------------
+   v2 (reel v6): el mapa de la ciudad (la «Ciudad de ejemplo» sintética de 1.000 km² o una capital, silueta de OpenStreetMap escalada a
+   sus km² de Demographia) partido en sus polígonos con la paleta sobria del reel (paleta_R022_v6b.json: relleno al 85 %, borde fino oscuro,
+   calles finas al 15–20 %), sin dos vecinos del mismo color. Solo el rojo (lleno) y el verde (espacio, #2BD46A) son saturados.
+   v2b: las flechas y los números de la cadena van en blanco (#F2F4F8) con una sombra oscura suave; el amarillo queda solo para resaltar texto.
+   Un día simulado (el más exigente que la cadena cubre con su capacidad del 98 %), con TU capacidad por polígono: cada polígono levanta
+   una columna con sus paradas y una tapa con el tope. Zona fija: los que revientan se ponen rojos. Cadena: los carros de borde pasan al
+   siguiente de la vuelta, en cascada (1 → 2 → 3), y los que reciben se ponen verdes. (Desde la v3 el motor ya no entrega «sin fronteras»: sus ramas quedan sin uso.)
+   El encuadre sigue la silueta de cada ciudad (no el cuadrado de la maqueta): las grandes no quedan como estampilla. */
+const pgHex=h=>parseInt(String(h).replace("#",""),16);
+function scenePoligonos(st){const MW=30,PAL=EC.PGPAL,R_=PAL.reservados,{scene,g}=diorama(0,0);
+ const ANCHO=typeof innerWidth==="number"&&innerWidth>=960;
+ /* v4: teléfono bajo (barras del navegador): el título con cadena queda en 2 líneas, la segunda es «Calles que tocan a cada vecino → un carro por vecino» */
+ const BAJO=!ANCHO&&typeof innerHeight==="number"&&innerHeight<740;
+ const S=mkS(scene,new THREE.Box3(new THREE.Vector3(-MW/2,0,-MW/2),new THREE.Vector3(MW/2,3.2,MW/2)),{root:g,az:0,azP:0,el:1.05,long:"z"});
+ const KM=EC.PG.KMAX,Y0=0.32,HMAX=3.4;
+ const own=m=>{m.userData.own=true;return m},ROJO=pgHex(R_.rojo_lleno),VERDE=pgHex(R_.verde_espacio),FLE=PAL.flechas||{hex:"#F2F4F8",sombra:"#05060C",sombra_op:0.55},BLANCO=pgHex(FLE.hex);
+ /* relleno al 85 % sobre el borde oscuro: se ve el tono sobrio, no el color de cartulina */
+ const colM=PAL.hex.map(c=>own(new THREE.MeshBasicMaterial({color:pgHex(c),transparent:true,opacity:PAL.opacidad_relleno}))),rojoM=own(new THREE.MeshBasicMaterial({color:ROJO})),verdeM=own(new THREE.MeshBasicMaterial({color:VERDE}));
+ const libreM=own(new THREE.MeshBasicMaterial({color:0x5D6A8F,transparent:true,opacity:PAL.opacidad_relleno}));const baseM=own(new THREE.MeshBasicMaterial({color:pgHex(PAL.borde)}));
+ const viaM={};const vMat=(hex,op)=>{const k=hex+"|"+op;return viaM[k]||(viaM[k]=own(new THREE.LineBasicMaterial({color:pgHex(hex),transparent:true,opacity:op,depthWrite:false})))};
+ const col=inst(g,rboxG(1,1,1,0.12),new THREE.MeshLambertMaterial({color:0xffffff}),KM);col.material.userData.own=true;
+ const tapa=inst(g,rboxG(1,0.06,1,0.02),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85}),KM,false);tapa.material.userData.own=true;
+ const fl=inst(g,rboxG(1,0.09,0.2,0.04),new THREE.MeshBasicMaterial({color:BLANCO}),KM,false);fl.material.userData.own=true;
+ /* la sombra de cada flecha: la misma barra, oscura y translúcida, apenas corrida y más ancha (sombra suave bajo la flecha blanca) */
+ const fls=inst(g,rboxG(1,0.02,0.34,0.06),new THREE.MeshBasicMaterial({color:pgHex(FLE.sombra),transparent:true,opacity:FLE.sombra_op!=null?FLE.sombra_op:0.55,depthWrite:false}),KM,false);fls.material.userData.own=true;
+ /* v4: el carro de borde lleva el color del vecino que lo recibe (material blanco × color de cada instancia) */
+ const pk=inst(g,rboxG(0.5,0.32,0.5,0.06),new THREE.MeshLambertMaterial({color:0xffffff}),KM,false);pk.material.userData.own=true;
+ /* v4 (guion v8, línea 4 «La solución»): las FRANJAS DE BORDE. Dentro del polígono que revienta, las calles que tocan a cada vecino se marcan
+    en una franja del color de ese vecino (un carro por vecino); en cada borde que pasa, la franja hacia el vecino que la recibe */
+ const franM=PAL.hex.map(c=>own(new THREE.MeshBasicMaterial({color:pgHex(c),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})));let FR=[],frM=[],FRT=new Set();
+ let cur=Object.assign({},st),r=null,M=null,ms=0,u0=0,XZ=null,polys=[],base=null,vias=null,cw=1,mapKey="",LIM=[-MW/2,-MW/2,MW/2,MW/2];const dur=7000;
+ const clearFr=()=>{frM.forEach(m=>{g.remove(m);m.geometry.dispose()});frM=[];FR=[];FRT=new Set()};
+ const clear=()=>{clearFr();polys.forEach(m=>{g.remove(m);m.geometry.dispose()});polys=[];if(base){g.remove(base);base.geometry.dispose();base=null}if(vias){vias.forEach(l=>{g.remove(l);l.geometry.dispose()});vias=null}};
+ const shp=pts=>new THREE.Shape(pts.map(q=>{const[x,z]=XZ(q);return new THREE.Vector2(x,-z)}));
+ function mapa(){M=EC.pgMapa(r.city,r.K);const key=M.id+"|"+M.K;if(key===mapKey)return;mapKey=key;clear();
+  const[x0,y0,x1,y1]=M.bbox,cx=(x0+x1)/2,cy=(y0+y1)/2,sc=MW/Math.max(x1-x0,y1-y0);XZ=q=>[(q[0]-cx)*sc,-(q[1]-cy)*sc];cw=Math.sqrt(r.km2/M.K)*sc;
+  /* el encuadre: la silueta de ESTA ciudad, con aire arriba para el título y abajo para el rótulo (en escritorio, más el ancho del panel) */
+  const hx=(x1-x0)*sc/2,hz=(y1-y0)*sc/2,ext=ANCHO?2*hx*Math.min(0.6,440/Math.max(1,innerWidth-440)):0;LIM=[-hx,-hz,hx,hz];
+  /* v2b: en el teléfono, más aire abajo, para que el rótulo del pie y el panel de resultado nunca tapen las tapas de la última fila */
+  /* v4: en el teléfono, más aire arriba: el título con cadena suma la línea «Calles que tocan a cada vecino → un carro por vecino» */
+  S.box=new THREE.Box3(new THREE.Vector3(-hx-0.6,0,-hz-(ANCHO?2.4:(typeof innerHeight==="number"&&innerHeight<740?4.4:3.4))),new THREE.Vector3(hx+0.6+ext,3.2,hz+(ANCHO?3.4:5.6)));
+  /* el borde fino oscuro: la silueta en el color del borde y cada polígono apenas encogido encima */
+  base=new THREE.Mesh(new THREE.ExtrudeGeometry(shp(M.sil),{depth:0.16,bevelEnabled:false}),baseM);base.rotation.x=-Math.PI/2;g.add(base);
+  const enc0=1-Math.min(0.03,0.09/Math.max(0.5,cw));
+  M.celdas.forEach((c,i)=>{if(c.length<3){polys.push(new THREE.Mesh());return}const ce=M.cen[i],enc=c.map(q=>[ce[0]+(q[0]-ce[0])*enc0,ce[1]+(q[1]-ce[1])*enc0]);
+   const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shp(enc),{depth:Y0-0.16,bevelEnabled:false}),colM[M.col[i]%colM.length]);m.rotation.x=-Math.PI/2;m.position.y=0.16;g.add(m);polys.push(m)});
+  /* calles, río y autopista: líneas finas, textura y no protagonistas (15–20 %; río 30 %, autopista 22 %) */
+  vias=[];(M.vias||[]).forEach(v=>{const pos=[];v.lineas.forEach(L=>{for(let k=1;k<L.length;k++){const a=XZ(L[k-1]),b=XZ(L[k]);pos.push(a[0],Y0+0.01,a[1],b[0],Y0+0.01,b[1])}});if(!pos.length)return;
+   const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));const l=new THREE.LineSegments(geo,vMat(v.k==="rio"?"#7FB2E5":PAL.calles.hex,v.op));l.renderOrder=2;g.add(l);vias.push(l)})}
+ /* la cascada más larga del día (1 → 2 → 3 …, hasta 5 eslabones) y, con mesura, el verde = espacio: solo los que la reciben */
+ let RUN=[],VER=new Set();
+ function build(){r=EC.poligonos(cur);mapa();const t=r.dia.cadena.t,K=r.K;let best=[0,0],i0=-1;for(let s=0;s<2*K;s++){const z=s%K;if(t[z]>0){if(i0<0)i0=s;if(s-i0+1>best[1]-best[0])best=[i0,s+1]}else i0=-1}
+  RUN=[];for(let s=best[0];s<Math.min(best[1],best[0]+K)&&RUN.length<5;s++)RUN.push(s%K);VER=new Set(RUN.map(z=>(z+1)%K));franjas()}
+ /* el polígono que revienta = el que más se pasa de la tapa (y pasa su borde); sus franjas, una por vecino; las demás, solo hacia quien recibe */
+ let ZB=-1;
+ function franjas(){clearFr();ZB=-1;if(r.pol!=="cadena")return;const dd=r.dia,t=dd.cadena.t,K=r.K;let mx=0;
+  for(let z=0;z<K;z++){const o=dd.x[z]-r.cap;if(o>mx&&t[z]>0){mx=o;ZB=z}}
+  const add=(z,f)=>{if(!f.q.length)return;const m=new THREE.Mesh(new THREE.ShapeGeometry(f.q.map(shp)),franM[f.col%franM.length]);m.rotation.x=-Math.PI/2;m.position.y=Y0+0.015;m.renderOrder=3;g.add(m);frM.push(m);FR.push(Object.assign({z},f));FRT.add(f.j)};
+  if(ZB>=0)EC.pgFranjas(M,zona(ZB)).forEach(f=>add(ZB,f));
+  for(let z=0;z<K;z++){if(z===ZB||!(t[z]>0))continue;const i=zona(z),j=zona((z+1)%K);add(z,{i,j,col:M.col[j],q:EC.pgFranja(M,i,j)})}}
+ const hOf=q=>HMAX*Math.min(1.5,q/Math.max(1,r.cap))/1.5;
+ /* posición de un polígono (índice de celda) y de su lugar en la cadena */
+ const P2=i=>XZ(M.cen[i]),zona=z=>M.cadena[z];
+ function rotulos(u,fin){const L=[],top=LIM[1]-1.5,mod={fija:T("ZONA FIJA","FIXED ZONE"),cadena:T("CADENA","CHAIN"),libre:T("SIN FRONTERAS","NO BORDERS")}[r.pol];
+  L.push({x:0,y:0.4,z:top,p:0,html:`<div style="text-align:center;line-height:1.2"><span style="font-size:15px;font-weight:800">${tx(r.ciudad).toUpperCase()} · <span class="y">${mod}</span></span><br>${BAJO&&r.pol==="cadena"?"":`<span style="font-size:12px;font-weight:600">${r.K} ${T("polígonos","polygons")} · ${T("capacidad","capacity")} ${nf(r.cap)} ${T("por polígono","per polygon")}</span>`}${r.pol==="cadena"?`${BAJO?"":"<br>"}<span class="pgsol" style="font-size:12px;font-weight:700">${T("Calles que tocan a cada vecino → un carro por vecino","Streets touching each neighbour → one cart per neighbour")}</span>`:""}</div>`});
+  L.push({x:0,y:0.2,z:LIM[3]+(ANCHO?2.2:4.1),p:1,html:`<div style="text-align:center;line-height:1.25"><span style="opacity:.85;font-size:11px">${T("simulación del laboratorio · polígonos ilustrativos","lab simulation · illustrative polygons")}<br>${r.ciudad.generica?T("ciudad sintética, sin nombre","synthetic city, no name"):"© OpenStreetMap · km² Demographia 2025"}${M.real?"":" · "+T("silueta pendiente: círculo con el área","outline pending: circle with the area")}</span></div>`});
+  if(!fin)return L;const dd=r.dia;
+  if(r.pol==="fija"){dd.x.map((q,z)=>[q-r.cap,z]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,8).forEach(([o,z],k)=>{const[x,zz]=P2(zona(z));L.push({x,y:Y0+hOf(dd.x[z])+0.5,z:zz,p:2+k,cls:"c",html:`<span class="r">+${nf(o)}</span>`})})}
+  else if(r.pol==="cadena"){const t=dd.cadena.t,K=r.K;
+   /* la cascada más larga: 1 → 2 → 3 */const run=RUN;run.forEach((z,k)=>{const[x,zz]=P2(zona(z));L.push({x,y:Y0+hOf(dd.cadena.carga[z])+0.5,z:zz,p:2+k,cls:"c",html:`<span class="w">${k+1}${k<run.length-1?" →":""}</span>`})});
+   t.map((q,z)=>[q,z]).filter(a=>a[0]>0&&!run.includes(a[1])).sort((a,b)=>b[0]-a[0]).slice(0,5).forEach(([q,z],k)=>{const a=P2(zona(z)),b=P2(zona((z+1)%K));L.push({x:(a[0]+b[0])/2,y:Y0+0.7,z:(a[1]+b[1])/2,p:8+k,cls:"c",html:`<span class="w">${nf(q)} →</span>`})})}
+  return L}
+ function at(){const u=Math.min(1,ms/dur),cr=ease(Math.min(1,u/0.4)),ph=u<0.45?0:ease(Math.min(1,(u-0.45)/0.35)),fin=u>=0.82,K=r.K,dd=r.dia;
+  /* la carga de cada polígono: sube con el día; después la cadena o el reparto la mueven */
+  franM.forEach(m=>{m.opacity=r.pol==="cadena"?0.95*Math.min(1,ph*2.2):0});
+  for(let i=0;i<KM;i++){if(i>=K){setI(col,i,0,-9,0,0.01,0.01,0.01);setI(tapa,i,0,-9,0,0.01,0.01,0.01);setI(fl,i,0,-9,0,0.01,1,1);setI(fls,i,0,-9,0,0.01,1,1);setI(pk,i,0,-9,0,0.01,0.01,0.01);continue}
+   const ci=zona(i),[x,z]=P2(ci),x0=dd.x[i],fin_=r.pol==="cadena"?dd.cadena.carga[i]:r.pol==="libre"?dd.tot/K:x0,q=(x0+(fin_-x0)*ph)*cr,h=Math.max(0.02,hOf(q)),w=Math.max(0.35,Math.min(1.3,cw*0.22));
+   const rojo=q>r.cap+1e-9&&cr>=1,recibe=r.pol==="cadena"&&ph>0.5&&VER.has(i)&&q<=r.cap+1e-9;setI(col,i,x,Y0,z,w,h,w);col.setColorAt(i,_c.setHex(rojo?ROJO:recibe?VERDE:0xF4EFE4));
+   setI(tapa,i,x,Y0+hOf(r.cap),z,w*1.6,1,w*1.6);tapa.setColorAt(i,_c.setHex(rojo?ROJO:0xFFFFFF));
+   /* el carro de borde que pasa al siguiente de la vuelta */
+   const tt=r.pol==="cadena"?dd.cadena.t[i]:0;if(tt>0&&ph>0){const a=P2(ci),b=P2(zona((i+1)%K)),l=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0]),f=Math.min(1,ph*1.15);
+    const wf=Math.min(2.4,0.6+tt/60);setI(fl,i,a[0]+(b[0]-a[0])*f/2,Y0+0.08,a[1]+(b[1]-a[1])*f/2,Math.max(0.01,l*f),1,wf,ang);setI(fls,i,a[0]+(b[0]-a[0])*f/2+0.1,Y0+0.02,a[1]+(b[1]-a[1])*f/2+0.12,Math.max(0.01,l*f+0.15),1,wf,ang);setI(pk,i,a[0]+(b[0]-a[0])*ph,Y0+0.2,a[1]+(b[1]-a[1])*ph,1,1,1);pk.setColorAt(i,_c.setHex(pgHex(PAL.hex[M.col[zona((i+1)%K)]%PAL.hex.length])))}
+   else{setI(fl,i,0,-9,0,0.01,1,1);setI(fls,i,0,-9,0,0.01,1,1);setI(pk,i,0,-9,0,0.01,0.01,0.01)}
+   /* el que recibe se pone verde (espacio), salvo que tenga una franja de su color en el vecino: ahí conserva su tono para que se lea «del color del vecino» (su columna sí queda verde) */
+   const pm=polys[ci];if(pm&&pm.isMesh){pm.material=r.pol==="libre"&&ph>0.5?libreM:(r.pol==="fija"&&rojo?rojoM:recibe&&!FRT.has(ci)?verdeM:colM[M.col[ci]%colM.length])}}
+  [col,tapa,fl,fls,pk].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true});
+  S.labels=rotulos(u,fin);
+  const tot=Math.round(dd.tot*cr);S.clock=T(`${nf(tot)} paradas del día`,`${nf(tot)} stops in the day`);
+  S.cap=!fin?(u<0.45?T(`Llegan las paradas del día: ${nf(dd.tot)} en ${r.K} polígonos (de ${nf(dd.minX)} a ${nf(dd.maxX)}). La tapa blanca es tu capacidad: ${nf(r.cap)}.`,`The day's stops arrive: ${nf(dd.tot)} in ${r.K} polygons (from ${nf(dd.minX)} to ${nf(dd.maxX)}). The white lid is your capacity: ${nf(r.cap)}.`)
+    :r.pol==="fija"?T("El mapa no se mueve: lo que pasa la tapa se queda sin furgón.","The map doesn't move: whatever goes over the lid has no van.")
+    :r.pol==="cadena"?T("Calles que tocan a cada vecino → un carro por vecino. Al cierre, ese carro se va con el vecino que tiene espacio; si ese también se llena, le pasa su franja al siguiente.","Streets touching each neighbour → one cart per neighbour. At closing, that cart goes to the neighbour with room; if that one fills up too, it hands its strip on to the next.")
+    :T("Sin fronteras: las paradas del día se reparten entre todos los furgones.","No borders: the day's stops are spread across all the vans."))
+   :r.pol==="fija"?(dd.fija.rojos?T(`${B_(pl(dd.fija.rojos,"polígono revienta","polígonos revientan"))}: ${B_(nf(dd.fija.sinAtender)+" paradas")} sin furgón (o con un apoyo).`,`${B_(dd.fija.rojos+(dd.fija.rojos===1?" polygon bursts":" polygons burst"))}: ${B_(nf(dd.fija.sinAtender)+" stops")} with no van (or with a support van).`):T(`Con ${nf(r.cap)} por polígono, este día ningún polígono revienta.`,`With ${nf(r.cap)} per polygon, no polygon bursts on this day.`))
+   :r.pol==="cadena"?T(`${B_(pl(dd.cadena.t.filter(v=>v>0).length,"borde pasa","bordes pasan"))} al vecino (${nf(dd.cadena.movidas)} paradas): ${B_(nf(dd.cadena.sinAtender)+" sin atender")}.`,`${B_(dd.cadena.t.filter(v=>v>0).length+(dd.cadena.t.filter(v=>v>0).length===1?" border goes":" borders go"))} to the neighbour (${nf(dd.cadena.movidas)} stops): ${B_(nf(dd.cadena.sinAtender)+" left over")}.`)
+   :T(`Todo junto: ${nf(dd.tot)} paradas para ${nf(r.K*r.cap)} de capacidad: ${B_(nf(dd.libre.sinAtender)+" sin atender")}.`,`All pooled: ${nf(dd.tot)} stops for ${nf(r.K*r.cap)} of capacity: ${B_(nf(dd.libre.sinAtender)+" left over")}.`);
+  return true}
+ S.info=()=>null;S.declutter=true;
+ /* para las pruebas: la huella de la silueta en la pantalla (coordenadas normalizadas −1…1 del lienzo) */
+ S.huella=()=>{let x0=9,x1=-9,y0=9,y1=-9;const v=new THREE.Vector3();g.updateMatrixWorld(true);M.sil.forEach(q=>{const[x,z]=XZ(q);v.set(x,Y0,z);g.localToWorld(v);v.project(S.cam);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)});return{x0,x1,y0,y1}};
+ /* para las pruebas (v2b): cada tapa de capacidad proyectada en la pantalla (coordenadas −1…1 del lienzo), su color de flecha y de rótulo */
+ S.tapas=()=>{const v=new THREE.Vector3(),o=[];g.updateMatrixWorld(true);for(let i=0;i<r.K;i++){const[x,z]=P2(zona(i));v.set(x,Y0+hOf(r.cap),z);g.localToWorld(v);v.project(S.cam);o.push([v.x,v.y])}return o};
+ S.colores=()=>({flecha:"#"+fl.material.color.getHexString().toUpperCase(),sombra:"#"+fls.material.color.getHexString().toUpperCase(),sombra_op:fls.material.opacity,verde:"#"+verdeM.color.getHexString().toUpperCase(),rojo:"#"+rojoM.color.getHexString().toUpperCase()});
+ /* para las pruebas (v4): las franjas de borde (celda, vecino, su color y el del vecino) y los carros que pasan (su color y el del vecino que los recibe) */
+ const hx_=m=>"#"+m.color.getHexString().toUpperCase();
+ S.franjas=()=>({zb:ZB,celdaZB:ZB>=0?zona(ZB):-1,vecinosZB:ZB>=0?M.vec[zona(ZB)].slice():[],l:FR.map((f,k)=>({z:f.z,celda:f.i,vecino:f.j,n:f.q.length,color:hx_(frM[k].material),colorVecino:PAL.hex[M.col[f.j]%PAL.hex.length].toUpperCase(),colorCelda:PAL.hex[M.col[f.i]%PAL.hex.length].toUpperCase(),op:frM[k].material.opacity,visible:frM[k].visible}))});
+ S.carros=()=>{const o=[];if(r.pol!=="cadena")return o;const t=r.dia.cadena.t;for(let z=0;z<r.K;z++)if(t[z]>0){pk.getColorAt(z,_c);o.push({z,de:zona(z),a:zona((z+1)%r.K),color:"#"+_c.getHexString().toUpperCase(),colorVecino:PAL.hex[M.col[zona((z+1)%r.K)]%PAL.hex.length].toUpperCase()})}return o};
+ S.apply=st2=>{cur=Object.assign({},st2);build();ms=0;at()};/* antes de ▶ solo el mapa y la tapa de capacidad: el día (rojos, cadena) se ve al simular */
+ S.prewarm=()=>{build();ms=0;at()};S.startRun=()=>{build();ms=0;S.done=false;S.obs=null};S.progress=()=>ms/dur;
+ S.tick=(dt,sp_)=>{ms+=dt*1000*sp_;if(ms>=dur){ms=dur;S.done=true}return at()};
+ S.ff=st2=>S.apply(st2);
+ build();at();return S}
+
 /* ---------------- CROSSDOCK · una sola compra, tres furgones (reel 21) ----------------
    Dos barrios iguales lado a lado: ANTES (cada origen con su furgón y su color) y CON CROSSDOCK (una sola ruta dorada por todas las
    paradas). Las rutas son las del modelo (vecino más cercano + 2-opt); con ▶ se dibujan y los furgones las recorren a la par.

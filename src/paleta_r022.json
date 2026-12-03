@@ -1,0 +1,38 @@
+{
+ "origen": "paleta_R022_v6b.json",
+ "orden": "ADENDA_R022_v6_faseB_0212 (puntos 1, 2 y 4) sobre paleta_R022_v6.json · 02-12-2026",
+ "nombres": [
+  "teal",
+  "ocre",
+  "pervinca",
+  "malva",
+  "terracota"
+ ],
+ "hex": [
+  "#0AA8A2",
+  "#C0A44A",
+  "#6F86D6",
+  "#C57BBD",
+  "#D79277"
+ ],
+ "fondo_nocturno": "#090B16",
+ "reservados": {
+  "rojo_lleno": "#D90F0D",
+  "verde_espacio": "#2BD46A"
+ },
+ "flechas": {
+  "hex": "#F2F4F8",
+  "sombra": "#05060C",
+  "sombra_op": 0.55,
+  "nota": "#05060C al 55 %, desplazada 4 px, desenfoque 6 px"
+ },
+ "amarillo_texto": "#FFCC0D",
+ "opacidad_relleno": 0.85,
+ "borde": "#05060C",
+ "calles": {
+  "hex": "#C8D2E6",
+  "opacidad": 0.17
+ },
+ "rio_op": 0.3,
+ "autopista_op": 0.22
+}
