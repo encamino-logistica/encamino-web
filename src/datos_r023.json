@@ -1,0 +1,57 @@
+{
+ "_que": "Reel 23 · Frecuencia contra costo: TODAS las cifras del laboratorio ?reel=23. El build las inyecta en el núcleo (EC.FRD) y las pruebas (tests/frecuencia.js) las leen de aquí y las comparan con el guion v2 (aprobado el 08-12-2026 16:45).",
+ "guion": "fabrica/R023/241_GUION_R023_v2_2026-12-08.md",
+ "orden": "oficina/ordenes/ORDEN_R023_A5_laboratorio_0812.md",
+ "paleta": "fabrica/R022/prod/paleta_R022_v6b.json",
+ "ejemplo": {
+  "_nota": "El caso del reel: dos zonas vecinas a 150 km de la bodega (ejemplo, rotulado en pantalla), 12 pallets por semana cada una, camión de 10 pallets, 2 visitas por semana como mínimo. Reparto local de 20 km por zona y 15 km de enlace entre zonas: el ejemplo propio de km del guion (solo pantalla).",
+  "zonas": 2,
+  "d_km": 150,
+  "voz_d": "ciento cincuenta kilómetros",
+  "volumen_pallets": 12,
+  "capacidad_pallets": 10,
+  "frecuencia_min": 2,
+  "local_km": 20,
+  "enlace_km": 15,
+  "fijo_km_eq": 0,
+  "jornada_h": 9,
+  "tarifa": "viaje",
+  "dias_semana": 5,
+  "dias": ["lun", "mar", "mié", "jue", "vie"],
+  "separadas": {"salidas": 4, "visitas": 2, "ocupacion_pct": 60, "km": 1280, "dias_A": ["lun", "jue"], "dias_B": ["mar", "vie"]},
+  "menos": {"salidas": 3, "visitas": 3, "ocupacion_pct": 80, "km": 1065, "km_pct": -16.8, "costo_viaje_pct": -25, "dias": ["lun", "mié", "vie"]},
+  "mismas": {"salidas": 4, "visitas": 4, "ocupacion_pct": 60, "costo_viaje_pct": 0}
+ },
+ "velocidades": {
+  "_nota": "Supuestos del laboratorio para la jornada del conductor (no salen del guion ni de la base): carretera 70 km/h; reparto local y enlace 30 km/h. El tope de 9 horas de manejo al día es el de la Unión Europea (Reglamento (CE) 561/2006, art. 6), donde ocurrió el caso; en otros países cambia.",
+  "carretera_kmh": 70,
+  "local_kmh": 30
+ },
+ "base": {
+  "_nota": "Respuesta de la base del 08-12-2026 (fórmula troncal + local de Daganzo). Sus ejemplos usan su propio modelo de reparto local, que no es el del laboratorio: se muestran como referencia de la base, aparte.",
+  "d120_3_salidas_pct": -17.3,
+  "d120_4_salidas_pct": 8.7,
+  "d20_3_salidas_pct": 9.1
+ },
+ "fst2006": {
+  "autores": "P. Francis, K. Smilowitz & M. Tzur",
+  "revista": "Transportation Science 40(4), 439–454",
+  "doi": "10.1287/trsc.1050.0140",
+  "figura": "Fig. 1: 5 → 3 viajes semanales al sincronizar lunes, miércoles y viernes",
+  "viajes_antes": 5,
+  "viajes_despues": 3,
+  "cita_dt": "it may be beneficial to raise the visit frequency of one customer such that both customers are visited together",
+  "dt": "documento de trabajo, Northwestern University, 2006"
+ },
+ "rangos": {
+  "d_km": [10, 400, 10],
+  "volumen_pallets": [1, 40, 1],
+  "capacidad_pallets": [4, 34, 1],
+  "frecuencia_min": [1, 5, 1],
+  "local_km": [0, 120, 5],
+  "enlace_km": [0, 150, 5],
+  "fijo_km_eq": [0, 600, 10],
+  "jornada_h": [4, 12, 0.5],
+  "salidas": [1, 20, 1]
+ }
+}

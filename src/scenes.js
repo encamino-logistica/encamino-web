@@ -830,6 +830,85 @@ function scenePoligonos(st){const MW=30,PAL=EC.PGPAL,R_=PAL.reservados,{scene,g}
  S.ff=st2=>S.apply(st2);
  build();at();return S}
 
+/* ---------------- FRECUENCIA CONTRA COSTO · dos zonas lejanas, ¿juntas o separadas? (reel 23) ----------------
+   La bodega, la carretera larga (su largo crece con d) y las zonas A y B (o A, B y C) al final, con los tonos de la paleta v6b del reel
+   (paleta_R022_v6b.json, la misma del laboratorio 22: relleno al 85 %); el camión que atiende a todas las zonas va en malva.
+   Con ▶ corre una semana (lunes a viernes): cada día salen sus camiones, suben por la carretera, atienden su zona (o todas) y vuelven.
+   El recorrido del día se marca con flechas blancas (#F2F4F8) con sombra suave, como en el reel. Arriba, el calendario de la semana se
+   llena día por día con los camiones que salen (del color de su zona, o partidos en dos si van juntos). Sin recargar: solo rótulos cortos.
+   En el teléfono la interfaz gira el diorama 90° (la carretera sube por la pantalla): la escena lo nota (pulse) y deja el calendario arriba. */
+const FRDIA=[["LUN","MON"],["MAR","TUE"],["MIÉ","WED"],["JUE","THU"],["VIE","FRI"]],FRDIAL=[["Lunes","Monday"],["Martes","Tuesday"],["Miércoles","Wednesday"],["Jueves","Thursday"],["Viernes","Friday"]];
+const frZonaHex=z=>EC.PGPAL.hex[[0,2,1][z]],FRJUNTO=()=>EC.PGPAL.hex[3];
+/* el cuadrito de un camión en el calendario: del color de su zona, o partido en franjas si atiende a todas */
+const frCamion=zs=>{const c=zs.map(frZonaHex);const bg=c.length===1?c[0]:`linear-gradient(90deg,${c.map((h,i)=>`${h} ${(i/c.length*100).toFixed(0)}% ${((i+1)/c.length*100).toFixed(0)}%`).join(",")})`;
+ return `<i class="frtk" style="background:${bg}" title="${zs.map(z=>"ABC"[z]).join("+")}">${zs.map(z=>"ABC"[z]).join("")}</i>`};
+function sceneFrecuencia(st){let cur=Object.assign({},st),r=EC.frecuencia(cur);const N=r.N,PAL=EC.PGPAL,FLE=PAL.flechas||{hex:"#F2F4F8",sombra:"#05060C"},hx=h=>parseInt(String(h).replace("#",""),16);
+ /* en el teléfono (diorama girado, la carretera sube por la pantalla) las zonas se abren más, para usar el ancho */
+ const AN0=typeof innerWidth==="number"&&innerWidth>=960,LR=8+18*(r.d-10)/390,W=LR+15,D=N===3?(AN0?18:23):(AN0?16:21),xB=-W/2+3.2,xZ=xB+2.6+LR,xP=xZ+3.1,ZC=N===3?(AN0?[-5.4,0,5.4]:[-7,0,7]):(AN0?[-3.7,3.7]:[-5.2,5.2]),RP=AN0?1.95:2.4;
+ /* fondo nocturno sobrio, como el mapa del laboratorio 22: los tonos de la paleta v6b se leen sobre oscuro */
+ const{scene,g}=diorama(W,D,0x161C31);
+ const ANCHO=typeof innerWidth==="number"&&innerWidth>=960,ext=ANCHO?(W-2)*Math.min(0.6,440/Math.max(1,innerWidth-440)):0;
+ /* el encuadre: en escritorio, aire arriba para el calendario y a la derecha para el panel; en el teléfono (diorama girado) el calendario va abajo */
+ const S=mkS(scene,ANCHO?new THREE.Box3(new THREE.Vector3(-W/2-0.4,0,-D/2-2.6),new THREE.Vector3(W/2+0.4+ext,2.6,D/2+0.6)):new THREE.Box3(new THREE.Vector3(-W/2-3.0,0,-D/2-0.2),new THREE.Vector3(W/2+2.4,2.6,D/2+0.2)),{root:g,az:0,azP:0,el:1.12});
+ /* la bodega */
+ rb(g,4.2,2.6,4.6,P.wall,xB-0.6,0,0,0.35);rb(g,4.5,0.3,4.9,P.roof,xB-0.6,2.6,0,0.15);rb(g,4.52,0.12,4.92,P.yellow,xB-0.6,2.5,0,0.04);
+ [-1.2,0,1.2].forEach(z=>rb(g,0.18,1.7,0.9,P.dark,xB+1.52,0.2,z,0.05));
+ for(let i=0;i<3;i++)rb(g,0.7,0.45,0.7,P.wood,xB-2.0+i*0.8,0,-2.9,0.06);
+ /* la carretera larga y el camino de las zonas */
+ roadX(g,xB+1.6,xZ+0.8,0,1.9);roadZ(g,ZC[0]-0.6,ZC[N-1]+0.6,xZ,1.5);ZC.forEach(z=>{if(Math.abs(z)>0.1)roadX(g,xZ,xP-RP+0.2,z,1.2)});if(N===3)roadX(g,xZ,xP-RP+0.2,0,1.2);
+ /* las zonas: un parche del tono de la paleta (relleno al 85 %) y unas casas */
+ const zonaM=[];ZC.forEach((z,i)=>{const m=new THREE.MeshBasicMaterial({color:hx(frZonaHex(i)),transparent:true,opacity:PAL.opacidad_relleno});m.userData.own=true;zonaM.push(m);
+  const c=new THREE.Mesh(new THREE.CircleGeometry(RP,40),m);c.rotation.x=-Math.PI/2;c.position.set(xP,0.03,z);g.add(c);
+  [[-0.8,-0.7],[0.7,-0.8],[0.9,0.6],[-0.6,0.8],[0.05,0.05]].forEach((q,k)=>{rb(g,0.5,0.42,0.5,P.wall,xP+q[0],0.04,z+q[1],0.06);rb(g,0.56,0.12,0.56,P.roof,xP+q[0],0.46,z+q[1],0.03)})});
+ /* los camiones (hasta 8 en un día) y las flechas blancas del recorrido, con su sombra */
+ const NT=8,F=new Fleet(g,NT,0.55),NS=24;
+ const fl=inst(g,rboxG(1,0.06,0.22,0.03),new THREE.MeshBasicMaterial({color:hx(FLE.hex)}),NS,false);fl.material.userData.own=true;
+ const fls=inst(g,rboxG(1,0.02,0.36,0.06),new THREE.MeshBasicMaterial({color:hx(FLE.sombra||"#05060C"),transparent:true,opacity:FLE.sombra_op!=null?FLE.sombra_op:0.55,depthWrite:false}),NS,false);fls.material.userData.own=true;
+ let plan,porDia;const arma=()=>{r=EC.frecuencia(cur);plan={separadas:r.sep,menos:r.men,mismas:r.mis}[r.pol].plan;porDia=[0,1,2,3,4].map(d=>plan.filter(p=>p.dia===d))};arma();
+ /* el recorrido de una salida: bodega → carretera → zona(s) → vuelta, con su largo acumulado */
+ const ruta=zs=>{const p=[[xB+1.7,0],[xZ,0]];zs.forEach(z=>{p.push([xZ,ZC[z]],[xP-0.2,ZC[z]],[xZ,ZC[z]])});p.push([xZ,0],[xB+1.7,0]);const s=[];let t=0;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-6)continue;s.push([a,b,l,t]);t+=l}return{s,tot:t}};
+ const en=(R,d)=>{d=Math.max(0,Math.min(R.tot,d));for(const[a,b,l,t]of R.s)if(d<=t+l+1e-9){const f=(d-t)/l;return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.atan2(-(b[1]-a[1]),b[0]-a[0])]}const q=R.s[R.s.length-1];return[q[1][0],q[1][1],0]};
+ let ms=0,rot=false;const dur=10000;
+ const pon=(x,z,html,cls,p)=>({x,y:0.3,z,html,cls,p});
+ /* el calendario: 5 casillas arriba de la escena (en el teléfono, arriba de la pantalla girada) */
+ const calXZ=i=>{const span=rot?Math.min(D-1.5,16):Math.min(W-4,30),x0=-span/2+span/10;return rot?[-W/2-1.5,x0+i*span/5]:[x0+i*span/5,-D/2-0.9]};
+ function at(){const u=Math.min(1,ms/dur),dia=Math.min(4,Math.floor(u*5)),t=u>=1?1:u*5-dia,run=ms>0,L=[];
+  /* camiones y flechas del día */
+  const hoy=run?porDia[dia]:[];let j=0;for(let k=0;k<NT;k++){const sal=hoy[k];if(!sal||u>=1){F.hide(k);continue}const R=ruta(sal.zonas),pk=Math.max(0,Math.min(1,(t-0.07*k)/0.8));
+   if(pk<=0||pk>=1){F.hide(k);continue}const[x,z,a]=en(R,pk*R.tot);F.col[k]=hx(sal.zonas.length>1?FRJUNTO():frZonaHex(sal.zonas[0]));F.go(k,x,z+(k%2?0.28:-0.28)*(hoy.length>1?1:0),a,true);F.snap(k);
+   if(k===0)for(const[A,B,l,t0]of R.s){if(j>=NS)break;const f=Math.max(0,Math.min(1,(pk*R.tot-t0)/l));if(f<=0)break;const mx=A[0]+(B[0]-A[0])*f/2,mz=A[1]+(B[1]-A[1])*f/2,ang=Math.atan2(-(B[1]-A[1]),B[0]-A[0]),side=t0<R.tot/2?-0.38:0.38,dx=Math.abs(B[0]-A[0])>0.01?0:side,dz=Math.abs(B[0]-A[0])>0.01?side:0;
+    setI(fl,j,mx+dx,0.09,mz+dz,Math.max(0.01,l*f),1,1,ang);setI(fls,j,mx+dx+0.08,0.03,mz+dz+0.1,Math.max(0.01,l*f+0.12),1,1,ang);j++}
+   L.push(Object.assign(pon(x,z,`<span class="w">${nf(r[{separadas:"sep",menos:"men",mismas:"mis"}[r.pol]].carga,1).replace(/,0$/,"")}/${nf(r.Q)}</span>`,"c",3+k),{y:1.4}))}
+  for(;j<NS;j++){setI(fl,j,0,-9,0,0.01,1,1);setI(fls,j,0,-9,0,0.01,1,1)}fl.instanceMatrix.needsUpdate=fls.instanceMatrix.needsUpdate=true;F.commit();
+  /* visitas de cada zona en lo que va de la semana */
+  const vis=ZC.map((_,z)=>plan.filter(p=>p.zonas.includes(z)&&(u>=1||p.dia<dia||(p.dia===dia&&t>0.45))).length);
+  /* el rótulo de cada zona: en escritorio, arriba del parche; en el teléfono, al costado de afuera (arriba quedan el reloj y el subtítulo) */
+  ZC.forEach((z,i)=>L.push(pon(rot?(Math.abs(z)<0.1?xP+RP+0.6:xP):xP,rot?(Math.abs(z)<0.1?0:z+Math.sign(z)*(RP+1.5)):z-RP-0.15,`<div style="text-align:center;line-height:1.15"><span style="color:${frZonaHex(i)};font-weight:800">${T("ZONA","ZONE")} ${"ABC"[i]}</span>${run?`<br><span style="font-size:11px">${pl(vis[i],"visita","visitas","visit","visits")}</span>`:""}</div>`,"",1)));
+  L.push(pon(xB-0.6,rot?0:2.9,`${T("BODEGA","WAREHOUSE")}`,"",1));
+  L.push(pon((xB+xZ)/2,1.35,`${nf(r.d)} km · <span style="opacity:.8">${T("ejemplo","example")}</span>`,"c",2));
+  if(r.pol!=="separadas"&&r.e>0)L.push(pon(xZ+1.9,(ZC[0]+ZC[1])/2,`${T("enlace","link")} ${nf(r.e)} km`,"c",2));
+  /* el calendario */
+  for(let i=0;i<5;i++){const[x,z]=calXZ(i),dd=porDia[i],lleno=u>=1||i<dia||(i===dia&&run&&t>0.02),on=run&&u<1&&i===dia;
+   L.push(Object.assign(pon(x,z,`<span class="frcal${on?" on":""}"><b>${T(FRDIA[i][0],FRDIA[i][1])}</b><span class="frtks">${lleno?(dd.length?dd.map(p=>frCamion(p.zonas)).join(""):"<i class=\"frtk vac\">·</i>"):"<i class=\"frtk vac\"></i>"}</span></span>`,"frc",0),{y:0.3}))}
+  S.labels=L;
+  const cc={separadas:r.sep,menos:r.men,mismas:r.mis}[r.pol];
+  S.clock=run&&u<1?T(`Semana del ejemplo · ${FRDIAL[dia][0].toLowerCase()}`,`Example week · ${FRDIAL[dia][1]}`):"";
+  S.cap=!run?"":u<1?(()=>{const dd=porDia[dia];if(!dd.length)return T(`${FRDIAL[dia][0]}: no sale camión.`,`${FRDIAL[dia][1]}: no truck goes out.`);
+    const zz=[...new Set(dd.flatMap(p=>p.zonas))].map(z=>"ABC"[z]),a=andList(zz,"es"),b=andList(zz,"en"),c1=`${frN1(cc.carga)}/${nf(r.Q)} pallets (${nf(Math.round(cc.ocup*100))} %)`;
+    return T(`${FRDIAL[dia][0]}: ${pl(dd.length,"camión","camiones")} a ${zz.length>1?"":"la zona "}${a} · ${c1}`,`${FRDIAL[dia][1]}: ${dd.length} ${dd.length===1?"truck":"trucks"} to ${zz.length>1?"":"zone "}${b} · ${c1}`)})()
+   :T(`La semana: ${B_(pl(cc.salidas,"salida","salidas"))} · cada zona ${B_(pl(cc.visitas,"visita","visitas"))} · camiones al ${nf(Math.round(cc.ocup*100))} %${cc.cabe?"":" · "+B_("no cabe")}`,`The week: ${B_(cc.salidas+(cc.salidas===1?" trip":" trips"))} · each zone ${B_(cc.visitas+(cc.visitas===1?" visit":" visits"))} · trucks at ${nf(Math.round(cc.ocup*100))} %${cc.cabe?"":" · "+B_("doesn't fit")}`);
+  return true}
+ S.info=()=>null;
+ S.pulse=()=>{const R=Math.abs(g.rotation.y)>0.1;if(R===rot)return false;rot=R;at();return true};
+ /* para las pruebas: el plan de la semana que se dibuja, el color de las flechas y el de cada zona */
+ S.semana=()=>porDia.map(dd=>dd.map(p=>p.zonas.slice()));
+ /* para las pruebas: la bodega y el centro de cada zona, proyectados en la pantalla (coordenadas −1…1 del lienzo) */
+ S.puntos=()=>{const v=new THREE.Vector3(),o={};g.updateMatrixWorld(true);const pr=(x,z)=>{v.set(x,0.3,z);g.localToWorld(v);v.project(S.cam);return[v.x,v.y]};o.bodega=pr(xB-0.6,0);o.zonas=ZC.map(z=>pr(xP,z));o.borde=ZC.map(z=>[pr(xP+RP,z),pr(xP,z+RP),pr(xP,z-RP)]);o.rot=rot;return o};S.colores=()=>({flecha:"#"+fl.material.color.getHexString().toUpperCase(),sombra:"#"+fls.material.color.getHexString().toUpperCase(),zonas:zonaM.map(m=>"#"+m.color.getHexString().toUpperCase()),junto:FRJUNTO().toUpperCase()});
+ S.apply=st2=>{cur=Object.assign({},st2);arma();ms=0;at()};S.prewarm=()=>{ms=0;at()};S.startRun=()=>{arma();ms=0;S.done=false;S.obs=null};S.progress=()=>ms/dur;
+ S.tick=(dt,sp_)=>{ms+=dt*1000*sp_;if(ms>=dur){ms=dur;S.done=true}return at()};
+ S.ff=st2=>S.apply(st2);
+ at();return S}
+
 /* ---------------- CROSSDOCK · una sola compra, tres furgones (reel 21) ----------------
    Dos barrios iguales lado a lado: ANTES (cada origen con su furgón y su color) y CON CROSSDOCK (una sola ruta dorada por todas las
    paradas). Las rutas son las del modelo (vecino más cercano + 2-opt); con ▶ se dibujan y los furgones las recorren a la par.

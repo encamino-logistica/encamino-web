@@ -429,7 +429,53 @@ function poligonos(o){const ci=pgCiu(o.city!=null?o.city:PG.CIU[pgInt(o.ci,0,PG.
   furg:{de:100,sobran:Math.round(menos*100),usa:100-Math.round(menos*100)}}}
 /* ejemplo del reel: capacidad 300, hoy 340, vecino 260 */
 function pgEjemplo(c,a,b){c=c||PGD.ejemplo.capacidad;a=a||PGD.ejemplo.hoy;b=b||PGD.ejemplo.vecino;const pasa=Math.min(Math.max(0,a-c),Math.max(0,c-b));return{c,a,b,sobra:Math.max(0,a-c),espacio:Math.max(0,c-b),pasa,fijaFalta:Math.max(0,a-c),cadenaFalta:Math.max(0,a-c-pasa)}}
-return{poligonos,PG,PGD,PGEO,PGPAL,pgFranja,pgFranjas,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
+/* ---------------- FRECUENCIA CONTRA COSTO (reel 23) ----------------
+   Dos zonas vecinas (o tres) a d km de la bodega. Tres esquemas, lado a lado:
+   · SEPARADAS (hoy): cada zona con sus propios camiones. Visitas por zona f = máx(frecuencia mínima, ⌈V/Q⌉); salidas S = N · f.
+   · JUNTAS, MENOS SALIDAS: un mismo camión sube, atiende a todas las zonas y vuelve. Con n salidas cada zona recibe n visitas;
+     el mínimo que cumple la frecuencia y cabe en el camión es n = máx(frecuencia mínima, ⌈N · V/Q⌉) (el desafío: encontrarlo).
+   · JUNTAS, MISMAS SALIDAS: las S salidas de hoy, cada una atiende a todas: cada zona recibe S visitas.
+   km de una salida: separada 2d + l; junta 2d + N · l + (N − 1) · e (troncal + local, la descomposición de Daganzo).
+   Costo: por viaje = salidas × precio del viaje; por km = km + F · salidas (F, el costo fijo por salida, en km equivalentes).
+   Todas las cifras de partida viven en src/datos_r023.json (el build las inyecta aquí; en Node se leen del archivo). */
+let FRD="@@DATOS_R023@@";
+if(typeof FRD==="string"&&typeof require==="function")FRD=require("./datos_r023.json");
+const FRR=FRD.rangos,FRE=FRD.ejemplo,FRV=FRD.velocidades;
+const FQ={POL:["separadas","menos","mismas"],TAR:["viaje","km"],Z:["2","3"],DIAS:FRE.dias_semana,R:FRR,
+ DEF:{z:String(FRE.zonas),d:FRE.d_km,V:FRE.volumen_pallets,Q:FRE.capacidad_pallets,f:FRE.frecuencia_min,l:FRE.local_km,e:FRE.enlace_km,F:FRE.fijo_km_eq,H:FRE.jornada_h,tar:FRE.tarifa,pol:"separadas"}};
+/* un número de la URL o de un control: fuera de rango se acota; texto, NaN o infinito vuelven al valor por defecto */
+const frNum=(v,r,d)=>{if(v===null||v===undefined||v===""||typeof v==="boolean")return d;v=+v;if(!isFinite(v))return d;const st=r[2]||1;v=Math.round(v/st)*st;v=+v.toFixed(6);return Math.max(r[0],Math.min(r[1],v))};
+/* los días de la semana (0 = lunes … 4 = viernes) de k salidas, lo más parejas posible en la semana de 7 días: 2 → lun y jue; 3 → lun, mié y vie; 4 → lun, mar, jue y vie */
+const FRPAT={0:[],1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4]};
+function frDias(k){k=Math.max(0,Math.floor(k));const q=Math.floor(k/5),r=k%5,o=[];for(let d=0;d<5;d++){const c=q+(FRPAT[r].includes(d)?1:0);for(let j=0;j<c;j++)o.push(d)}return o}
+/* el plan de la semana: cada salida con su día y las zonas que atiende */
+function frPlan(tipo,N,k){const dd=frDias(k);return dd.map((dia,i)=>({dia,zonas:tipo==="sep"?[i%N]:Array.from({length:N},(_,z)=>z)}))}
+function frEsq(tipo,N,salidas,V,Q,d,l,e,F,tar,H){const junta=tipo!=="sep",visitas=junta?salidas:salidas/N,carga=junta?N*V/salidas:V/visitas,
+  local=junta?N*l+(N-1)*e:l,kmSalida=2*d+local,km=salidas*kmSalida,horas=2*d/FRV.carretera_kmh+local/FRV.local_kmh,costo=tar==="viaje"?salidas:km+F*salidas;
+ return{tipo,salidas,visitas,carga,ocup:carga/Q,cabe:carga<=Q+1e-9,kmSalida,local,km,horas,jornadaOk:horas<=H+1e-9,costo,plan:frPlan(tipo,N,salidas)}}
+function frecuencia(o){o=o||{};const D=FQ.DEF,N=String(o.z)==="3"?3:2,d=frNum(o.d,FRR.d_km,D.d),V=frNum(o.V,FRR.volumen_pallets,D.V),Q=frNum(o.Q,FRR.capacidad_pallets,D.Q),
+  f=frNum(o.f,FRR.frecuencia_min,D.f),l=frNum(o.l,FRR.local_km,D.l),e=frNum(o.e,FRR.enlace_km,D.e),F=frNum(o.F,FRR.fijo_km_eq,D.F),H=frNum(o.H,FRR.jornada_h,D.H),
+  tar=FQ.TAR.includes(o.tar)?o.tar:D.tar,pol=FQ.POL.includes(o.pol)?o.pol:D.pol;
+ const fSep=Math.max(f,Math.ceil(V/Q-1e-9)),S=N*fSep,nMin=Math.max(f,Math.ceil(N*V/Q-1e-9)),n=frNum(o.n,FRR.salidas,Math.min(FRR.salidas[1],nMin));
+ const sep=frEsq("sep",N,S,V,Q,d,l,e,F,tar,H),men=frEsq("menos",N,n,V,Q,d,l,e,F,tar,H),mis=frEsq("mismas",N,S,V,Q,d,l,e,F,tar,H);
+ /* cada esquema contra hoy: visitas por zona y costo, en % */
+ [sep,men,mis].forEach(x=>{x.visPct=(x.visitas/fSep-1)*100;x.costoIdx=x.costo/sep.costo*100;x.costoPct=(x.costo/sep.costo-1)*100;x.kmPct=(x.km/sep.km-1)*100;
+  x.freqOk=x.visitas>=f-1e-9;x.ok=x.cabe&&x.freqOk&&x.jornadaOk});
+ men.menos=n<S;
+ /* el punto de quiebre (tarifa por km): juntar en n salidas conviene si (S − n) · (2d + F) > n · (N·l + (N − 1)·e) − S · l.
+    extra = el reparto local de más por cada salida que se ahorra; d* = (extra − F) / 2 (0 si conviene a cualquier distancia).
+    Se calcula con tus salidas juntas si caben en el camión y cumplen la frecuencia; si no, con el mínimo que sí (nq): un plan que no cabe no tiene quiebre */
+ const nq=men.cabe&&men.freqOk?n:Math.min(FRR.salidas[1],nMin);
+ const quiebre=(()=>{if(nq>=S)return{hay:false,extra:Infinity,d:Infinity,n:nq};const extra=(nq*(N*l+(N-1)*e)-S*l)/(S-nq);return{hay:true,extra,d:Math.max(0,(extra-F)/2),dExacta:(extra-F)/2,n:nq}})();
+ const kmCosto=(dd,k,junta)=>{const loc=junta?N*l+(N-1)*e:l;return k*(2*dd+loc)+F*k};
+ const curva=dd=>({menos:kmCosto(dd,nq,true)/kmCosto(dd,S,false)*100,mismas:kmCosto(dd,S,true)/kmCosto(dd,S,false)*100});
+ const conviene=tar==="viaje"?n<S:men.costo<sep.costo-1e-9;
+ /* el desafío: las salidas juntas mínimas que cumplen la frecuencia, caben en el camión y en la jornada */
+ const refOk=frEsq("menos",N,nMin,V,Q,d,l,e,F,tar,H).jornadaOk,sc=men.ok&&refOk?Math.min(100,100*nMin/n):0;
+ const cur={separadas:sep,menos:men,mismas:mis}[pol];
+ return{N,d,V,Q,f,l,e,F,H,tar,pol,n,nq,nMin,fSep,S,sep,men,mis,cur,quiebre,curva,conviene,lleno:nMin>=S,ref:nMin,refOk,score:sc,ok:men.ok,valid:true,
+  ej:FRE,base:FRD.base,fst:FRD.fst2006,vel:FRV}}
+return{frecuencia,FQ,FRD,frDias,frPlan,frNum,poligonos,PG,PGD,PGEO,PGPAL,pgFranja,pgFranjas,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
 })();
 /* </core> */
 if(typeof module!=="undefined")module.exports=EC;
