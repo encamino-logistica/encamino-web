@@ -122,7 +122,7 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
  const HTML=fs.readFileSync(path.join(RAIZ,"index.html"),"utf8");
  const PPUB_RAMA=/const PPUB=true;/.test(HTML),DEST=(HTML.match(/const DESTACADO="([a-z]+)";/)||[])[1];
  ok(`Bandera en el index.html de la rama: PPUB=${PPUB_RAMA}, REELNUM poligonos:22, PUBLICADO poligonos:PPUB, DESTACADO="${DEST}"`,/const PPUB=(true|false);/.test(HTML)&&/crossdock:21,poligonos:22[,}]/.test(HTML)&&/crossdock:DPUB,poligonos:PPUB[,}]/.test(HTML));
- ok("Publicado en la rama (OK final del reel R022 v10): PPUB=true y la portada destaca el reel 22 (DESTACADO=\"poligonos\"; crossdock pasa al segundo lugar)",PPUB_RAMA&&DEST==="poligonos",{PPUB_RAMA,DEST});
+ ok("Publicado en la rama (OK final del reel R022 v10): PPUB=true; DESTACADO=\"poligonos\" hasta el reel 23, y desde el reel 23 DESTACADO=\"frecuencia\" (polígonos pasa al segundo lugar)",PPUB_RAMA&&(DEST==="poligonos"||DEST==="frecuencia"),{PPUB_RAMA,DEST});
  ok("Las cifras, los mapas y la paleta entraron al index.html desde src/ (sin los marcadores del build)",!HTML.includes("@@DATOS_R022@@")&&!HTML.includes("@@GEO_R022@@")&&!HTML.includes("@@PAL_R022@@")&&HTML.includes(JSON.stringify(D.lyu))&&HTML.includes(JSON.stringify(EC.PGPAL.hex)));
  const SOLO22=["lyu2019","jordangraves1995","demographia2025","encamino_r022"];
 
@@ -347,7 +347,7 @@ fs.writeFileSync(path.join(CAP,"sim_js_vs_python.json"),JSON.stringify(JSPY,null
    await q.evaluate(()=>ECAPP.closeSheet());await q.waitForTimeout(300);
    await q.evaluate(()=>{location.hash="biblioteca"});await q.waitForTimeout(900);
    ok("Publicado: la biblioteca trae las fichas del reel 22, en una sección «Reel #22»",await q.evaluate(ids=>ids.every(id=>!!document.querySelector(`#v-biblioteca [data-book="${id}"]`)),SOLO22)&&await q.evaluate(()=>ECAPP.dev.libSections().some(s=>s.labs.includes("poligonos"))));
-   const home=await q.evaluate(()=>ECAPP.dev.DESTACADO);ok(`Publicado: la portada destaca el reel de la rama (DESTACADO="${DEST}")`,home===DEST&&DEST==="poligonos",home)}
+   const home=await q.evaluate(()=>ECAPP.dev.DESTACADO);ok(`Publicado: la portada destaca el reel de la rama (DESTACADO="${DEST}")`,home===DEST&&(DEST==="poligonos"||DEST==="frecuencia"),home)}
   await q.evaluate(()=>{location.hash="biblioteca"});await q.waitForTimeout(700);
   await q.evaluate(()=>ECAPP.openBook("encamino_r022"));await q.waitForTimeout(800);
   {const bk=await q.evaluate(()=>{const pg=document.querySelector(".bk-page");return{t:pg.textContent.replace(/ /g," ")}});
