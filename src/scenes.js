@@ -909,6 +909,93 @@ function sceneFrecuencia(st){let cur=Object.assign({},st),r=EC.frecuencia(cur);c
  S.ff=st2=>S.apply(st2);
  at();return S}
 
+/* ---------------- NAVIDAD POR DOS LADOS · la sucursal y la calle, en la misma ciudad (reel 24) ----------------
+   Un solo diorama: en un extremo la sucursal con su fila; al centro, las casas de la ruta con sus paquetes; en el otro extremo, la bodega.
+   En el teléfono el diorama gira y la sucursal queda arriba, como en el reel; en escritorio queda a la izquierda.
+   · La fila dibuja el promedio del modelo (Lq); si llegan más de los que se atienden, crece toda la jornada y no se vacía.
+   · Cada paquete de la calle vale k entregas; los que no caben en el turno quedan en rojo y vuelven a la bodega. */
+function sceneNavidad(st){let cur=Object.assign({},st),r=EC.navidad(cur);
+ const ANCHO=typeof innerWidth==="number"&&innerWidth>=960,SX=ANCHO?-1:1,W=27,D=ANCHO?17:18.5,ZH=D/2-1.7;
+ const{scene,g}=diorama(W,D,0x2B3858);const ext=ANCHO?(W+3)*Math.min(0.62,470/Math.max(1,innerWidth-470)):0;
+ const S=mkS(scene,new THREE.Box3(new THREE.Vector3(-W/2,0,-D/2),new THREE.Vector3(W/2+ext,ANCHO?3.4:2.4,D/2)),{root:g,az:0.34,azP:0.0,el:ANCHO?0.86:1.0});
+ /* u: la distancia desde el extremo de la sucursal */
+ const X=u=>SX*(W/2-u),dirU=SX>0?Math.PI:0;/* un furgón que avanza hacia la bodega (u crece) */
+ const CASA=[0xF1E8D6,0xE9D9C0,0xDCE6F2,0xF3DDD0],TECHO=[0xC65B4A,0x55658C,0xA9573F,0x6B7FA8];
+ /* ---- la sucursal ---- */
+ flat(g,8.6,D-0.8,0x46527A,X(4.7),0.006,0);
+ rb(g,3.0,2.3,D-4.4,P.wall,X(2.1),0,0,0.3);rb(g,3.3,0.28,D-4.1,P.roof,X(2.1),2.3,0,0.12);rb(g,3.32,0.14,D-4.08,P.yellow,X(2.1),2.2,0,0.04);
+ const VZ=[-ZH+2.4,-ZH+4.6];VZ.forEach(z=>{rb(g,0.14,1.25,1.5,P.glass,X(3.62),0.55,z,0.05);rb(g,0.7,0.62,1.7,P.wood,X(3.95),0,z,0.08)});
+ for(let i=0;i<3;i++)rb(g,0.12,1.0,1.5,P.glass,X(3.62),0.7,VZ[1]+2.6+i*2.3,0.05);
+ const luzV=VZ.map(z=>{const l=put(g,GEO().ball,mat(P.mint,{basic:true}),X(3.7),2.15,z,false);l.scale.setScalar(0.34);return l});
+ /* Navidad: un árbol con luces en la vereda y una guirnalda en la fachada */
+ const nav=new THREE.Group();g.add(nav);{const cx=X(5.4),cz=ZH-0.1;put(nav,GEO().trunk,mat(P.trunk),cx,0.35,cz);[[1.35,0.7],[1.0,1.55],[0.62,2.3]].forEach(([s1,y])=>{const c=put(nav,new THREE.ConeGeometry(1,1.25,9),mat(0x2F8F5B,{flat:true}),cx,y+0.55,cz);c.scale.set(s1,1,s1)});
+  const st1=put(nav,GEO().ball,mat(P.yellow,{basic:true}),cx,3.6,cz,false);st1.scale.setScalar(0.42)}
+ const NL=34,luz=inst(nav,GEO().ball,new THREE.MeshBasicMaterial({color:0xffffff}),NL,false);luz.material.userData.own=true;const LC=[0xFF5A4E,0xFFC726,0x4BE38A,0x6EC1FF];
+ for(let i=0;i<NL;i++){if(i<20){const z=-(D-5)/2+(D-5)*i/19;setI(luz,i,X(3.72),2.02-0.16*Math.abs(Math.sin(i*0.8)),z,0.2,0.2,0.2)}else{const a=i*2.4,h=(i-20)/14,ra=1.25*(1-h)+0.1;setI(luz,i,X(5.4)+Math.cos(a)*ra,0.95+h*2.1,ZH-0.1+Math.sin(a)*ra,0.22,0.22,0.22)}luz.setColorAt(i,_c.setHex(LC[i%4]))}luz.instanceMatrix.needsUpdate=true;
+ /* ---- la gente: instanciada, con gorro de Navidad cuando corresponde ---- */
+ const FILA=10,RW=4,NQ=FILA*RW,NP=NQ+2+2,col=[0xFFC726,0x6EC1FF,0xFF7A59,0x4BE38A,0xB79CFF,0xF4EBD9,0x7FD4C1];
+ const pie=inst(g,rboxG(0.42,0.56,0.32,0.09),mat(P.dark),NP),tor=inst(g,rboxG(0.6,0.68,0.42,0.16),new THREE.MeshLambertMaterial({color:0xffffff}),NP),cab=inst(g,GEO().head,mat(P.skin),NP),gor=inst(g,new THREE.ConeGeometry(0.27,0.46,10),mat(0xE23B3B),NP),pom=inst(g,GEO().ball,mat(P.white),NP,false);tor.material.userData.own=true;
+ for(let i=0;i<NP;i++)tor.setColorAt(i,_c.setHex(i>=NQ+2?0x2F8F5B:col[(i*5+2)%col.length]));
+ const gente=(i,x,y,z,s,gorro)=>{if(s<0.02){[pie,tor,cab,gor,pom].forEach(m=>setI(m,i,0,-9,0,0.001,0.001,0.001));return}setI(pie,i,x,y+0.28*s,z,s,s,s);setI(tor,i,x,y+0.88*s,z,s,s,s);setI(cab,i,x,y+1.42*s,z,1.15*s,1.15*s,1.15*s);const h=gorro?s:0.001;setI(gor,i,x,gorro?y+1.8*s:-9,z,h,h,h);setI(pom,i,x,gorro?y+2.05*s:-9,z,0.22*h,0.22*h,0.22*h)};
+ /* los lugares de la fila: en zigzag frente a la sucursal */
+ const Z0=VZ[1]+1.7,DZ=(ZH-0.7-(-ZH+0.6))/(FILA-1);const lugar=i=>{const f=Math.floor(i/FILA),c=i%FILA,z=-ZH+0.6+DZ*(f%2?FILA-1-c:c);return[5.35+f*1.05,z]};
+ /* ---- la calle ---- */
+ const U0=10.4,CU=3.75,NC=3,PF=10,NH=NC*PF*2,uc=k=>U0+CU*(k+0.5);for(let k=0;k<NC;k++)roadZ(g,-D/2+0.6,D/2-0.6,X(uc(k)),1.35);
+ const casa=inst(g,rboxG(1.0,0.72,1.02,0.08),new THREE.MeshLambertMaterial({color:0xffffff}),NH),techo=inst(g,GEO().pyr,new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),NH);casa.material.userData.own=techo.material.userData.own=true;
+ const HZ=2*ZH/PF;/* casa i: calle, puesto y lado, en el orden en que pasan los furgones */
+ const pos=i=>{const k=Math.floor(i/(2*PF)),j=Math.floor((i%(2*PF))/2),l=i%2?1:-1,q=k%2?PF-1-j:j;return{k,l,z:-ZH+HZ*(q+0.5),u:uc(k)+l*1.28}};
+ for(let i=0;i<NH;i++){const h=pos(i);setI(casa,i,X(h.u),0.36,h.z,1,1,1);casa.setColorAt(i,_c.setHex(CASA[(i*7+3)%4]));setI(techo,i,X(h.u),0.72+0.24,h.z,0.8,0.48,0.82,Math.PI/4);techo.setColorAt(i,_c.setHex(TECHO[(i*5+1)%4]))}casa.instanceMatrix.needsUpdate=techo.instanceMatrix.needsUpdate=true;
+ const paq=inst(g,rboxG(0.44,0.4,0.44,0.05),new THREE.MeshLambertMaterial({color:0xffffff}),NH);paq.material.userData.own=true;
+ /* ---- la bodega y lo que vuelve ---- */
+ const UB=W-2.6;rb(g,2.4,1.9,6.4,P.wallDark,X(UB+0.5),0,-ZH+3.0,0.25);rb(g,2.6,0.24,6.7,P.roof,X(UB+0.5),1.9,-ZH+3.0,0.1);[-1.6,0.4].forEach(z=>rb(g,0.14,1.3,1.5,P.door,X(UB-0.74),0.05,-ZH+3.0+z,0.05));
+ const NB=150,pila=inst(g,rboxG(0.5,0.46,0.5,0.05),new THREE.MeshLambertMaterial({color:0xffffff}),NB);pila.material.userData.own=true;for(let i=0;i<NB;i++)pila.setColorAt(i,_c.setHex(i%3?0xD9B07A:0xC98F55));
+ const bx=i=>{const n=9,m=3,c=n*m,y=Math.floor(i/c),q=i%c;return[UB-0.35+(q%m)*0.55,0.25+y*0.47,-ZH+7.4+Math.floor(q/m)*0.56]};
+ /* ---- los furgones, con gorro en Navidad ---- */
+ const NF=8,F=new Fleet(g,NF,0.62,{van:true}),VG=inst(g,new THREE.ConeGeometry(0.36,0.72,12),mat(0xE23B3B),NF),VB=inst(g,GEO().ball,mat(P.white),NF*2,false);
+ let k1=1,NM=0,orden=[],ms=0,qv=0,idx=[];
+ const arma=()=>{r=EC.navidad(cur);const c=r.cur;k1=Math.max(5,Math.ceil(c.total/NH/5)*5);NM=Math.min(NH,Math.round(c.total/k1));orden=Array.from({length:NM},(_,i)=>Math.min(NH-1,Math.floor((i+0.5)*NH/NM)));
+  /* los paquetes de cada furgón */idx=Array.from({length:c.fur},(_,f)=>[Math.round(f*NM/c.fur),Math.round((f+1)*NM/c.fur)]);nav.visible=r.pol!=="normal"};arma();
+ const dur=10500,FT=0.84;/* hasta FT corre el turno; después, los furgones vuelven */
+ const hora=h=>{const m=Math.round((9+h)*60);return `${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}`};
+ function at(dt){const u=Math.min(1,ms/dur),run=ms>0,t=Math.min(1,u/FT),vu=Math.max(0,(u-FT)/(1-FT)),c=r.cur,f=c.fila,ru=c.ruta,esNav=r.pol!=="normal",L=[];
+  /* la fila: sube hasta el promedio, o sin parar si la sucursal no da abasto */
+  const meta=f.ok?f.Lq*(1-Math.exp(-4*t))/(1-Math.exp(-4)):(f.lam-f.mu)*r.H*t+Math.min(NQ,8)*(1-Math.exp(-6*t));qv=run?meta:0;const nq=Math.min(NQ,Math.round(qv));
+  const dos=r.pol==="refuerzo"&&r.x>0,paso=run&&u<1?(ms/950)%1:1,av=1-ease(Math.min(1,paso/0.4)),brinca=Math.abs(Math.sin(ms/150))*0.05*(av>0.02?1:0);
+  for(let i=0;i<NQ;i++){if(i>=nq){gente(i,0,0,0,0);continue}const a=lugar(i),b=lugar(Math.min(NQ-1,i+1)),x=a[0]+(b[0]-a[0])*av,z=a[1]+(b[1]-a[1])*av;gente(i,X(x),brinca,z,0.94,esNav)}
+  gente(NQ,X(4.75),0,VZ[0],0.94,esNav);gente(NQ+1,X(4.75),0,VZ[1],dos?0.94:0,esNav);gente(NQ+2,X(3.2),0.12,VZ[0],0.98,esNav);gente(NQ+3,X(3.2),0.12,VZ[1],dos?0.98:0,esNav);
+  [pie,tor,cab,gor,pom].forEach(m=>m.instanceMatrix.needsUpdate=true);luzV[1].material=mat(dos?P.mint:0x55658C,{basic:true});
+  /* la calle: cada furgón avanza por sus paquetes al ritmo del modelo; al fin del turno, lo que falta queda en rojo */
+  const horas=r.H*t,frac=Math.min(1,horas/ru.h),done=u>=FT||horas>=ru.h;let hechos=0;const est=new Uint8Array(NM);
+  idx.forEach(([a,b],v)=>{const n=b-a,p=frac*n,lim=ru.cabe&&frac>=1?n:Math.floor(p+1e-9);for(let i=a;i<b;i++)est[i]=run&&i-a<lim?1:0;hechos+=run?lim:0;
+   if(!run){const z=-ZH+7.4+v*1.25;F.go(v,X(UB-2.0+(v%2)*0),-ZH+1.2+v*1.7,SX>0?0:Math.PI,true);return}
+   if(done&&(ru.cabe||u>=FT)){const z=-ZH+1.2+v*1.7;F.go(v,X(UB-2.0),z,dirU,false);return}
+   const i0=Math.min(b-1,a+Math.floor(p)),h=pos(orden[i0]),h2=pos(orden[Math.min(b-1,i0+1)]),q=p-Math.floor(p),mism=h.k===h2.k,z=mism?h.z+(h2.z-h.z)*q:h.z;F.go(v,X(uc(h.k)),z,h.k%2?Math.PI/2:-Math.PI/2,Math.abs(F.cz[v]-z)<2.2&&Math.abs(F.cx[v]-X(uc(h.k)))<0.7)});
+  for(let v=0;v<NF;v++){F.col[v]=v>=r.B?P.mint:v?P.coral:P.yellow;if(v>=c.fur)F.hide(v)}
+  if(dt>0)F.step(dt,9);else{for(let v=0;v<c.fur;v++)F.snap(v);F.commit()}
+  for(let v=0;v<NF;v++){const on=esNav&&F.on[v]&&v<c.fur&&F.s[v]>0.5,x=F.cx[v],z=F.cz[v],a=F.cr[v],dx=Math.cos(a)*0.42,dz=-Math.sin(a)*0.42;const e=on?1:0.001;setI(VG,v,x+dx,on?1.36:-9,z+dz,e,e,e);setI(VB,v*2,x+dx,on?1.76:-9,z+dz,0.26*e,0.26*e,0.26*e);setI(VB,v*2+1,x+dx,on?1.03:-9,z+dz,0.84*e,0.18*e,0.84*e)}VG.instanceMatrix.needsUpdate=VB.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<NH;i++){if(i>=NM){setI(paq,i,0,-9,0,0.001,0.001,0.001);continue}const h=pos(orden[i]),falta=run&&u>=FT&&!est[i],pop=falta?1.25+0.15*Math.sin(ms/140):1;setI(paq,i,X(h.u-h.l*0.72),0.2*pop,h.z+0.1,pop,pop,pop);paq.setColorAt(i,_c.setHex(est[i]?0x4BE38A:falta?0xFF4040:0xFFC726))}paq.instanceMatrix.needsUpdate=true;if(paq.instanceColor)paq.instanceColor.needsUpdate=true;
+  /* lo que vuelve a la bodega: una caja por paquete */
+  const vuelve=Math.min(NB,Math.round(c.quedaTot*vu));for(let i=0;i<NB;i++){if(i>=vuelve)setI(pila,i,0,-9,0,0.001,0.001,0.001);else{const b=bx(i);setI(pila,i,X(b[0]),b[1],b[2],1,1,1)}}pila.instanceMatrix.needsUpdate=true;
+  /* rótulos */
+  const pon=(uu,y,z,html,cls,p)=>L.push({x:X(uu),y,z,html,cls,p}),fin=u>=1,qn=f.ok?Math.round(qv):Math.round(qv);
+  pon(1.9,2.7,1.2,`${T("SUCURSAL","BRANCH")} · <span style="opacity:.8">${T("ejemplo","example")}</span>`,"",1);
+  if(run){const uf=5.35+Math.floor(Math.max(0,nq-1)/FILA)*1.05+1.35;pon(Math.min(uf,9.7),0.3,1.2,f.ok?(qn>0?`<span class="${f.W<10?"g":f.W<20?"w":"r"}">${T(`${qn} en la fila`,`${qn} in line`)}${fin?` · ${nvMin(f.W)} min`:""}</span>`:`<span class="g">${T("casi sin fila","hardly a line")}${fin?` · ${nvMin(f.W)} min`:""}</span>`):`<span class="r">${T(`${qn} en la fila, y sigue`,`${qn} in line, and growing`)}</span>`,"c",0)}
+  pon(U0-0.35+CU*NC/2,1.5,ANCHO?-ZH-0.6:0,run?(fin?(ru.cabe?`<span class="g">${T("TODO ENTREGADO","ALL DELIVERED")}</span>`:`<span class="r">${T(`${nf(nvQ(c))} DE ${nf(ru.E)} SIN ENTREGAR`,`${nf(nvQ(c))} OF ${nf(ru.E)} UNDELIVERED`)}</span>`):`${nf(Math.round(ru.E*frac))} ${T("de","of")} ${nf(ru.E)} ${T("entregas por furgón","deliveries per van")}`):`${c.fur} ${T("furgones","vans")} · ${nf(ru.E)} ${T("entregas cada uno","deliveries each")}`,"c",1);
+  pon(UB+0.4,ANCHO?2.4:0.4,ANCHO?-ZH+3.0:-ZH+3.2,T("BODEGA","WAREHOUSE"),"",2);
+  if(run&&vuelve>0&&fin)pon(UB+0.2,2.6,ZH-1.6,`<span class="r">${T("vuelven a la bodega","back to the warehouse")}</span>`,"c",1);
+  S.labels=L;S.clock=run&&u<1?(u<FT?T(`Turno · ${hora(horas)}`,`Shift · ${hora(horas)}`):T(`Fin del turno · ${hora(r.H)}`,`End of shift · ${hora(r.H)}`)):"";
+  S.cap=!run?"":u<0.4?(f.sobra>0?T(`Llegan ${B_(nf(f.lam)+" por hora")} y se atiende a ${nf(f.mu)}: sobran ${B_(nf(f.sobra)+(f.sobra===1?" lugar":" lugares"))}.`,`${B_(nf(f.lam)+" an hour")} arrive and ${nf(f.mu)} are served: ${B_(nf(f.sobra)+(f.sobra===1?" spare place":" spare places"))}.`):T(`Llegan ${B_(nf(f.lam)+" por hora")} y se atiende a ${nf(f.mu)}: ${B_("no sobra ninguno")}.`,`${B_(nf(f.lam)+" an hour")} arrive and ${nf(f.mu)} are served: ${B_("no spare places")}.`))
+   :u<FT?T(`En la calle: ${B_(nf(ru.h,1)+" h")} de trabajo en un turno de ${nvE(r.H)}.`,`On the street: ${B_(nf(ru.h,1)+" h")} of work in a ${nvE(r.H)}-hour shift.`):ru.cabe?T(`${B_("Todo entregado")} dentro del turno.`,`${B_("Everything delivered")} within the shift.`):T(`Lo que no cabe ${B_("vuelve a la bodega")}: mañana se suma a lo nuevo.`,`What doesn't fit ${B_("goes back to the warehouse")}: tomorrow it adds to what's new.`);
+  return true}
+ S.info=()=>null;S.declutter=true;
+ /* para las pruebas: lo que se dibuja (personas en la fila, paquetes por estado, furgones y cajas que vuelven) y los puntos clave en pantalla */
+ S.datos=()=>{const c=r.cur,u=Math.min(1,ms/dur);return{pol:r.pol,fila:Math.round(qv),dibujadas:Math.min(NQ,Math.round(qv)),k:k1,paquetes:NM,furgones:Array.from(F.on).slice(0,NF).filter(x=>x).length,vuelven:u>=1?Math.min(NB,Math.round(c.quedaTot)):0,gorros:nav.visible}};
+ S.puntos=()=>{const v=new THREE.Vector3(),o={};g.updateMatrixWorld(true);const pr=(u,z)=>{v.set(X(u),0.3,z);g.localToWorld(v);v.project(S.cam);return[v.x,v.y]};o.sucursal=pr(2,0);o.calle=pr(uc(1),0);o.bodega=pr(UB+0.5,-ZH+3);o.esquinas=[pr(0.4,-D/2+0.4),pr(0.4,D/2-0.4),pr(W-0.4,-D/2+0.4),pr(W-0.4,D/2-0.4)];return o};
+ S.apply=st2=>{cur=Object.assign({},st2);arma();ms=0;at(0)};S.prewarm=()=>{ms=0;at(0)};S.startRun=()=>{arma();ms=1;S.done=false;S.obs=null};S.progress=()=>ms/dur;
+ S.tick=(dt,sp_)=>{ms+=dt*1000*sp_;if(ms>=dur){ms=dur;S.done=true;const q=at(dt);for(let v=0;v<r.cur.fur;v++)F.snap(v);F.commit();return q}return at(dt)};
+ S.ff=st2=>S.apply(st2);
+ at(0);return S}
+
 /* ---------------- CROSSDOCK · una sola compra, tres furgones (reel 21) ----------------
    Dos barrios iguales lado a lado: ANTES (cada origen con su furgón y su color) y CON CROSSDOCK (una sola ruta dorada por todas las
    paradas). Las rutas son las del modelo (vecino más cercano + 2-opt); con ▶ se dibujan y los furgones las recorren a la par.

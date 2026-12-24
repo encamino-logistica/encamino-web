@@ -1,0 +1,46 @@
+{
+ "_que": "Reel 24 · Navidad colapsa por dos lados: TODAS las cifras de partida del laboratorio ?reel=24. El build las inyecta en el núcleo (EC.NVD) y las pruebas (tests/navidad.js, tests/navidad_lab.py) las leen de aquí y las comparan con el guion v12 final (24-12-2026).",
+ "guion": "guion_R024_navidad_v12_FINAL.txt",
+ "ejemplo": {
+  "_nota": "Sucursal y ruta de ejemplo, rotuladas así en pantalla: no son de ninguna empresa.",
+  "atiende_h": 20,
+  "llegan_normal_h": 13,
+  "entregas_normal": 100,
+  "sube_pct": 40,
+  "refuerzo_h": 5,
+  "furgones": 3,
+  "furgones_base": 2,
+  "min_por_entrega": 3,
+  "trafico_pct": 20,
+  "jornada_h": 9,
+  "dias": 5
+ },
+ "manejo": {
+  "_nota": "Supuesto: 100 entregas en un día normal piden 3 horas de manejo (180 min). La distancia crece menos que las entregas: con vecino más cercano + 2-opt en 4 × 4 km (400 mapas por tamaño, 50 a 250 paradas) crece como la cantidad de entregas elevada a 0,47; de 100 a 140 es 17 % más. Beardwood, Halton y Hammersley (1959) dan 0,5 cuando las paradas son muchas. Estimación propia.",
+  "min_100": 180,
+  "exponente": 0.47
+ },
+ "tolerancia_min": 1,
+ "guion_cifras": {
+  "normal": {"llegan": 13, "sobran": 7, "espera_min": 6, "entregas": 100, "horas": 8, "sobra_h": 1},
+  "navidad": {"llegan": 18, "sobran": 2, "espera_min": 27, "entregas": 140, "horas": 11, "sin_entregar": 28, "cinco_dias": 138},
+  "refuerzo": {"mas_h": 5, "espera_min": 6, "furgones": 3, "donde_iban": 2, "sin_entregar": 0}
+ },
+ "shipmatrix": {
+  "paquetes_millones": 616,
+  "semana": "29-11 al 05-12-2026, Estados Unidos",
+  "sobre_resto_pct": 40,
+  "url": "https://shipmatrix.com/wp-content/uploads/2026/12/SMx-on-parcel-carriers-OTP-in-cyber-week-of-2026_Dec-14_2026.pdf"
+ },
+ "rangos": {
+  "sube_pct": [0, 100, 5],
+  "refuerzo_h": [0, 40, 1],
+  "furgones": [2, 8, 1],
+  "atiende_h": [10, 40, 1],
+  "llegan_normal_h": [1, 39, 1],
+  "entregas_normal": [60, 150, 5],
+  "min_por_entrega": [1, 6, 0.5],
+  "trafico_pct": [0, 60, 5],
+  "jornada_h": [6, 12, 0.5]
+ }
+}

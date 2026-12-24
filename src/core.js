@@ -475,7 +475,37 @@ function frecuencia(o){o=o||{};const D=FQ.DEF,N=String(o.z)==="3"?3:2,d=frNum(o.
  const cur={separadas:sep,menos:men,mismas:mis}[pol];
  return{N,d,V,Q,f,l,e,F,H,tar,pol,n,nq,nMin,fSep,S,sep,men,mis,cur,quiebre,curva,conviene,lleno:nMin>=S,ref:nMin,refOk,score:sc,ok:men.ok,valid:true,
   ej:FRE,base:FRD.base,fst:FRD.fst2006,vel:FRV}}
-return{frecuencia,FQ,FRD,frDias,frPlan,frNum,poligonos,PG,PGD,PGEO,PGPAL,pgFranja,pgFranjas,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
+/* ---------------- NAVIDAD COLAPSA POR DOS LADOS (reel 24) ----------------
+   La misma causa en dos lugares: con más demanda se acaba lo que sobraba.
+   · SUCURSAL: atiende μ personas por hora y llegan λ. Espera en la fila = λ/(μ − λ) × (60/μ) min: la fórmula de Kingman con
+     variabilidad 1 (llegadas y atenciones al azar). Si λ ≥ μ la fila crece sin fin.
+   · CALLE: una ruta de E entregas pide manejo + atención = 180 · (E/100)^0,47 · (1 + tráfico) + E · s minutos. Si no cabe en la
+     jornada H, se entrega la parte que cabe a ese mismo ritmo y el resto vuelve a la bodega. Kingman no se usa en la calle.
+   Tres situaciones: normal, navidad (sube g %, sin cambios) y refuerzo (x lugares más por hora; F furgones donde iban 2).
+   Todas las cifras de partida viven en src/datos_r024.json (el build las inyecta aquí; en Node se leen del archivo). */
+let NVD="@@DATOS_R024@@";
+if(typeof NVD==="string"&&typeof require==="function")NVD=require("./datos_r024.json");
+const NVE=NVD.ejemplo,NVR=NVD.rangos,NV={POL:["normal","navidad","refuerzo"],R:NVR,BASE:NVE.furgones_base,DIAS:NVE.dias,TOL:NVD.tolerancia_min,
+ DEF:{g:NVE.sube_pct,x:NVE.refuerzo_h,F:NVE.furgones,C:NVE.atiende_h,n:NVE.llegan_normal_h,E:NVE.entregas_normal,s:NVE.min_por_entrega,tr:NVE.trafico_pct,H:NVE.jornada_h,pol:"navidad"}};
+/* sube g % y redondea a personas o entregas enteras (la mitad, hacia arriba), con enteros para que Node, el navegador y Python den lo mismo */
+const nvSube=(v,g)=>Math.floor((v*(100+g)*2+100)/200);
+const nvFila=(lam,mu)=>{const sobra=mu-lam,at=60/mu,ok=sobra>0,W=ok?lam/sobra*at:Infinity;return{lam,mu,sobra,at,ok,W,Lq:ok?lam*W/60:Infinity,rho:lam/mu}};
+function nvRuta(E,s,traf,H){const man=NVD.manejo.min_100*Math.pow(E/100,NVD.manejo.exponente)*(1+traf/100),min=man+E*s,h=min/60,cabe=h<=H+1e-9,ent=cabe?E:E*H/h;
+ return{E,man,ate:E*s,min,h,sobraH:H-h,cabe,ent,queda:E-ent,ritmo:min/E}}
+function navidad(o){o=o||{};const D=NV.DEF,g=frNum(o.g,NVR.sube_pct,D.g),x=frNum(o.x,NVR.refuerzo_h,D.x),F=frNum(o.F,NVR.furgones,D.F),C=frNum(o.C,NVR.atiende_h,D.C),
+  /* un día normal la sucursal da abasto: si llegan tantos como atiende, se acota a uno menos */
+  n=Math.min(C-1,frNum(o.n,NVR.llegan_normal_h,D.n)),E=frNum(o.E,NVR.entregas_normal,D.E),s=frNum(o.s,NVR.min_por_entrega,D.s),tr=frNum(o.tr,NVR.trafico_pct,D.tr),H=frNum(o.H,NVR.jornada_h,D.H),
+  pol=NV.POL.includes(o.pol)?o.pol:D.pol,A=nvSube(n,g),EN=nvSube(E,g),B=NV.BASE,tot=B*EN;
+ const esc=(fila,ruta,fur,total)=>({fila,ruta,fur,total,quedaTot:ruta.queda*fur,quedaSem:ruta.queda*NV.DIAS});
+ const normal=esc(nvFila(n,C),nvRuta(E,s,0,H),B,B*E),nav=esc(nvFila(A,C),nvRuta(EN,s,tr,H),B,tot),ref=esc(nvFila(A,C+x),nvRuta(tot/F,s,tr,H),F,tot);
+ /* el refuerzo mínimo: los lugares por hora que dejan la espera como en un día normal (hasta 1 min más) y los furgones con que todo cabe en la jornada */
+ const okFila=f=>f.ok&&f.W<=normal.fila.W+NV.TOL+1e-9;let xMin=null,FMin=null;
+ for(let k=NVR.refuerzo_h[0];k<=NVR.refuerzo_h[1];k++)if(okFila(nvFila(A,C+k))){xMin=k;break}
+ for(let k=NVR.furgones[0];k<=NVR.furgones[1];k++)if(nvRuta(tot/k,s,tr,H).cabe){FMin=k;break}
+ const filaOk=okFila(ref.fila),calleOk=ref.ruta.cabe,refOk=xMin!==null&&FMin!==null,ok=filaOk&&calleOk;
+ const score=ok&&refOk?50*(C+xMin)/(C+x)+50*FMin/F:0,cur={normal,navidad:nav,refuerzo:ref}[pol];
+ return{g,x,F,C,n,E,s,tr,H,pol,A,EN,B,tot,normal,nav,ref,cur,xMin,FMin,filaOk,calleOk,refOk,ok,score,you:score,valid:true}}
+return{navidad,NV,NVD,nvSube,nvFila,nvRuta,frecuencia,FQ,FRD,frDias,frPlan,frNum,poligonos,PG,PGD,PGEO,PGPAL,pgFranja,pgFranjas,pgColorea,pgSim,pgMapa,pgCascada,pgCadenaReq,pgCadenaOk,pgCiu,pgSil,pgEjemplo,pgPois,pgNormal,crossdock,CD,cdPts,cdRuta,fedex,FX,FXMAP,fxNom,fxPos,fxCarga,fxDesvio,fxConD,fxConH,inventario,invAnio,INV,iRint,gps,gpsEstudio,GPSD,gPts,aire,aKg,AI,locker,LK,lkInterp,co2,C2,ordenar,oGrupos,VCAP,bodegas,vecino,vPts,vLen,vNN,v2opt,vCruces,cadena,quedatelo,fTheory,fJsq,fHours,rngFrom,score,citas,bDay,bStats,bailey,fGen,fSim,erlangC,fPolicies,fila,okDay,fmaxOf,pPass,nivel,nMonth,amazon,aCurve,IP,ikea,iBatch,ups};
 })();
 /* </core> */
 if(typeof module!=="undefined")module.exports=EC;
