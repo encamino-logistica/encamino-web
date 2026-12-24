@@ -82,11 +82,11 @@ fs.writeFileSync(path.join(CAP,"js_vs_python.json"),JSON.stringify({casos:JSPY.c
 (async()=>{const srv=await serve(8823);const b=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  const VIEW={viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,locale:"es-CL"};const DESK={viewport:{width:1280,height:800},locale:"es-CL"};const U="http://127.0.0.1:8823/index.html";
  const HTML=fs.readFileSync(path.join(RAIZ,"index.html"),"utf8");const DEST=(HTML.match(/const DESTACADO="([a-z]+)";/)||[])[1];
- ok(`Bandera en el index.html de la rama (publicado): FPUB23=true, REELNUM frecuencia:23, PUBLICADO frecuencia:FPUB23 y DESTACADO="${DEST}"`,/const FPUB23=true;/.test(HTML)&&/poligonos:22,frecuencia:23[,}]/.test(HTML)&&/poligonos:PPUB,frecuencia:FPUB23[,}]/.test(HTML)&&DEST==="frecuencia");
+ ok(`Bandera en el index.html de la rama (publicado): FPUB23=true, REELNUM frecuencia:23, PUBLICADO frecuencia:FPUB23 y DESTACADO="${DEST}"`,/const FPUB23=true;/.test(HTML)&&/poligonos:22,frecuencia:23[,}]/.test(HTML)&&/poligonos:PPUB,frecuencia:FPUB23[,}]/.test(HTML)&&(DEST==="frecuencia"||DEST==="navidad"));
  ok("Las cifras entraron al index.html desde src/datos_r023.json (sin el marcador del build)",!HTML.includes("@@DATOS_R023@@")&&HTML.includes(JSON.stringify(D.base))&&HTML.includes(JSON.stringify(D.fst2006.cita_dt)));
  const SOLO23=["fst2006","burns1985","encamino_r023"];
  /* 1 · sin publicar (forzando FPUB23=false y DESTACADO="poligonos", como estaba antes del OK) */
- {const ctx=await b.newContext(VIEW);await ctx.route("**/index.html*",async r=>{const x=await r.fetch();await r.fulfill({response:x,body:(await x.text()).replace("const FPUB23=true;","const FPUB23=false;").replace('const DESTACADO="frecuencia";','const DESTACADO="poligonos";')})});const p=await ctx.newPage();await env(p);const errs=vigila(p);
+ {const ctx=await b.newContext(VIEW);await ctx.route("**/index.html*",async r=>{const x=await r.fetch();await r.fulfill({response:x,body:(await x.text()).replace("const FPUB23=true;","const FPUB23=false;").replace("const NPUB=true;","const NPUB=false;").replace(/const DESTACADO="(frecuencia|navidad)";/,'const DESTACADO="poligonos";')})});const p=await ctx.newPage();await env(p);const errs=vigila(p);
   await p.goto(U);await p.waitForTimeout(2500);const home=await p.evaluate(()=>document.body.innerText);
   await p.goto(U+"?reel=23");await p.waitForTimeout(2000);const h23=await p.evaluate(()=>location.hash);
   await p.evaluate(()=>{location.hash="biblioteca"});await p.waitForTimeout(900);
@@ -261,7 +261,7 @@ fs.writeFileSync(path.join(CAP,"js_vs_python.json"),JSON.stringify({casos:JSPY.c
   if(nm==="390"){ok("Publicado: ?reel=23 abre #frecuencia y el título dice «Reel #23»",await q.evaluate(()=>location.hash)==="#frecuencia"&&/Reel #23/.test(await q.textContent("#reels")));
    await q.evaluate(()=>ECAPP.openSheet("frecuencia","reels"));await q.waitForTimeout(600);
    const lst=await q.evaluate(()=>[...document.querySelectorAll("#sheet-body .mrow")].map(e=>e.textContent.replace(/\s+/g," ").trim()));
-   ok(`Publicado y destacado (DESTACADO="${DEST}"): el reel 23 sale primero en «Cambiar de reel» y el #22 segundo`,DEST==="frecuencia"&&/^#23 ?Frecuencia contra costo/.test(lst[0]||"")&&/^#22/.test(lst[1]||""),lst.slice(0,3));
+   ok(`Publicado y destacado (DESTACADO="${DEST}"): el reel destacado sale primero en «Cambiar de reel», y el 23 va justo antes del 22`,DEST==="frecuencia"?/^#23 ?Frecuencia contra costo/.test(lst[0]||"")&&/^#22/.test(lst[1]||""):/^#24/.test(lst[0]||"")&&/^#23 ?Frecuencia contra costo/.test(lst[1]||"")&&/^#22/.test(lst[2]||""),lst.slice(0,3));
    await q.evaluate(()=>ECAPP.closeSheet());await q.waitForTimeout(300);
    await q.evaluate(()=>{location.hash="biblioteca"});await q.waitForTimeout(900);
    ok("Publicado: la biblioteca trae las 3 fichas del reel 23 en una sección del reel 23, y Daganzo lo nombra",await q.evaluate(ids=>ids.every(id=>!!document.querySelector(`#v-biblioteca [data-book="${id}"]`)),SOLO23)&&await q.evaluate(()=>ECAPP.dev.libSections().some(s=>s.labs.includes("frecuencia"))))}

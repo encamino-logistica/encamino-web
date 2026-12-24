@@ -8,6 +8,8 @@ const FAM=[["Bricolage Grotesque","fontsource-variable-bricolage-grotesque","bri
  ["IBM Plex Mono","fontsource-ibm-plex-mono","ibm-plex-mono-latin-600-normal.woff2","normal","600"]];
 function find(dir,pkg,file){const d=fs.readdirSync(dir).find(x=>x.startsWith(pkg)&&!x.endsWith(".tgz"));return d&&path.join(dir,d,"package","files",file)}
 module.exports=async function(page){
+ /* el contador anónimo (GoatCounter) se responde vacío: las pruebas no suman visitas y corren sin red */
+ await page.route(/gc\.zgo\.at/,r=>r.fulfill({body:"",contentType:"application/javascript"}));
  if(process.env.THREE_JS)await page.route("**/cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js",r=>r.fulfill({path:process.env.THREE_JS,contentType:"application/javascript"}));
  const FD=process.env.FONTS_DIR;
  if(FD){const css=FAM.map((f,i)=>`@font-face{font-family:"${f[0]}";font-style:${f[3]};font-weight:${f[4]};font-display:block;src:url(https://fonts.gstatic.com/__local/${i}.woff2) format("woff2")}`).join("\n");

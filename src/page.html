@@ -265,6 +265,10 @@ body.in-app{overflow:hidden;height:100dvh}
 @media (max-width:959px) and (min-height:561px){.game.alto{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}.game.alto .stage{position:relative;inset:auto;height:62vh;height:62svh;min-height:300px}
  .game.alto .panel{position:relative;left:auto;right:auto;bottom:auto;margin:10px 12px calc(14px + env(safe-area-inset-bottom,0px));max-height:none;overflow:visible}}
 .rl .pg1{font:800 clamp(17px,4.6vw,21px)/1.25 var(--f-d);color:var(--ink)}.rl .pg1 b{color:var(--yellow)}
+/* reel 24 · Navidad por dos lados: el primer lado (la fila) bajo el número grande y el segundo (la calle), en el mismo peso que la tabla */
+.rl .nvde{display:block;font:700 14px/1.35 var(--f-b);color:#E3E8F3;margin-bottom:6px}.rl .fr1{display:block}.nvtab .cur small{color:#C8D2E6}
+/* en el teléfono, el subtítulo va al pie de la escena para no tapar la fila de la sucursal, que está arriba */
+@media (max-width:959px){.game.capab .caption{top:auto;bottom:8px}}
 /* reel 23 · frecuencia contra costo: los 3 esquemas lado a lado (la columna elegida, marcada), lo que no cabe en rojo, y el calendario de la escena */
 .rl .fr1{font:800 clamp(16px,4.4vw,19px)/1.28 var(--f-d);color:var(--ink)}.rl .fr1 b{color:var(--yellow)}.rl .fr2{font:600 13px/1.35 var(--f-b);color:#E3E8F3}.rl .fr2 mark{background:none;color:var(--yellow);font-weight:800}
 .frtab{width:100%;border-collapse:separate;border-spacing:0;margin:10px 0 6px;font:600 12.5px/1.2 var(--f-b);color:#E3E8F3;table-layout:fixed}
